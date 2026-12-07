@@ -4,6 +4,7 @@ import axios from 'axios';
 import { SlidersHorizontal, Search, ChevronDown, X, ChevronRight } from 'lucide-react';
 import API_URL from '../../config/api';
 import { ProductCardSkeleton } from '../../components/SkeletonLoader/SkeletonLoader';
+import SaveImageButton from '../../components/SaveImageButton/SaveImageButton';
 import './Catalogue.css';
 
 const CATEGORIES = ['All', 'Luxury Pret', 'Bridal', 'Casual', 'Formal', 'Abayas', 'Festive', 'Ready To Wear'];
@@ -148,13 +149,14 @@ export default function Catalogue() {
           <div className="editorial-grid">
             {products.map((product) => (
               <Link to={`/products/${product._id}`} key={product._id} className="editorial-item">
-                <div className="item-image-wrap">
-                  <img 
-                    src={product.images?.[0] || `https://picsum.photos/seed/${product._id}/600/800`} 
-                    alt={product.name} 
+                <div className="item-image-wrap" style={{ position: 'relative' }}>
+                  <img loading="lazy" decoding="async"
+                    src={product.images?.[0] || `https://picsum.photos/seed/${product._id}/600/800`}
+                    alt={product.name}
                     loading="lazy"
                   />
                   {product.tryOnEnabled && <span className="exclusive-tag">Exclusive</span>}
+                  <SaveImageButton url={product.images?.[0]} name={product.name} />
                 </div>
                 <div className="item-info">
                    <div className="item-main">

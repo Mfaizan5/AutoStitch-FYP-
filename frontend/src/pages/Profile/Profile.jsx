@@ -4,6 +4,7 @@ import { Save, Shield, Bell, Lock, Eye, EyeOff, ShieldCheck, QrCode, KeyRound, C
 import API_URL from '../../config/api';
 import axios from 'axios';
 import toast from 'react-hot-toast';
+import { shrinkImage } from '../../utils/shrinkImage';
 import './Profile.css';
 
 export default function Profile({ user, onLogout, onUpdate }) {
@@ -31,6 +32,9 @@ export default function Profile({ user, onLogout, onUpdate }) {
     description: '',
     cnic: '',
     businessCertificate: '',
+    shopImage: '',
+    visitingCardImage: '',
+    address: '',
     notes: ''
   });
   const [kycLoading, setKycLoading] = useState(false);
@@ -77,6 +81,9 @@ export default function Profile({ user, onLogout, onUpdate }) {
           description: b.description || '',
           cnic: b.kyc?.cnic ? String(b.kyc.cnic).replace(/\D/g, '').slice(0, 13) : '',
           businessCertificate: b.kyc?.businessCertificate || '',
+          shopImage: b.kyc?.shopImage || '',
+          visitingCardImage: b.kyc?.visitingCardImage || '',
+          address: b.address?.street || '',
           notes: b.kyc?.reviewNotes || ''
         });
       }
@@ -87,6 +94,24 @@ export default function Profile({ user, onLogout, onUpdate }) {
     // Allow only numeric digits and strictly enforce maximum 13 digits
     const cleaned = e.target.value.replace(/\D/g, '').slice(0, 13);
     setKycForm(prev => ({ ...prev, cnic: cleaned }));
+  };
+
+  // Shop / visiting card image ko server par upload karke URL form mein rakhta hai
+  const handleKycImage = async (field, file) => {
+    if (!file) return;
+    try {
+      const prepared = await shrinkImage(file);
+      const fd = new FormData();
+      fd.append('images', prepared);
+      const res = await axios.post(`${API_URL}/api/upload/multi`, fd, { withCredentials: true });
+      const url = res.data.urls?.[0];
+      if (!url) throw new Error('No URL returned');
+      setKycForm(prev => ({ ...prev, [field]: url }));
+      toast.success('Image upload ho gayi');
+    } catch (err) {
+      const reason = err.response?.data?.message || err.message;
+      toast.error(`Image upload nahi ho saki: ${reason}`);
+    }
   };
 
   const handleKycSubmit = async (e) => {
@@ -102,9 +127,11 @@ export default function Profile({ user, onLogout, onUpdate }) {
     }
     setKycLoading(true);
     try {
+      const shopAddress = (kycForm.address || '').trim();
       const res = await axios.put(`${API_URL}/api/boutiques/kyc`, {
         ...kycForm,
-        cnic: cleanCnic
+        cnic: cleanCnic,
+        ...(shopAddress ? { address: { street: shopAddress } } : {})
       }, { withCredentials: true });
       if (res.data.success) {
         setKycBoutique(res.data.boutique);
@@ -376,25 +403,25 @@ export default function Profile({ user, onLogout, onUpdate }) {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Business Registration / NTN / Trade Certificate Document URL</label>
-                  <input 
-                    name="businessCertificate" 
-                    value={kycForm.businessCertificate} 
-                    onChange={(e) => setKycForm({...kycForm, businessCertificate: e.target.value})} 
-                    className="profile-input" 
-                    placeholder="https://... or sample document link" 
-                  />
+                  <label className="form-label">Shop Image</label>
+                  <input type="file" accept="image/*" className="profile-input" onChange={(e) => handleKycImage('shopImage', e.target.files?.[0])} />
+                  {kycForm.shopImage && <img src={kycForm.shopImage} alt="Shop" style={{ marginTop: 8, maxWidth: 200, borderRadius: 6 }} />}
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Brand Atelier Bio / Description</label>
-                  <textarea 
-                    name="description" 
-                    value={kycForm.description} 
-                    onChange={(e) => setKycForm({...kycForm, description: e.target.value})} 
-                    className="profile-input" 
-                    rows={3}
-                    placeholder="Describe your design aesthetics, fabric specialties, and craftsmanship heritage..."
+                  <label className="form-label">Shop Visiting Card Image</label>
+                  <input type="file" accept="image/*" className="profile-input" onChange={(e) => handleKycImage('visitingCardImage', e.target.files?.[0])} />
+                  {kycForm.visitingCardImage && <img src={kycForm.visitingCardImage} alt="Visiting card" style={{ marginTop: 8, maxWidth: 200, borderRadius: 6 }} />}
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Shop Address</label>
+                  <input
+                    name="address"
+                    value={kycForm.address}
+                    onChange={(e) => setKycForm({...kycForm, address: e.target.value})}
+                    className="profile-input"
+                    placeholder="Shop ka pata (street, city)"
                   />
                 </div>
 
@@ -598,7 +625,7 @@ export default function Profile({ user, onLogout, onUpdate }) {
             </p>
 
             <div className="qr-code-frame-2fa">
-              <img src={twoFactorSetupData.qrCodeUrl} alt="2FA QR Code" />
+              <img loading="lazy" decoding="async" src={twoFactorSetupData.qrCodeUrl} alt="2FA QR Code" />
             </div>
 
             <div className="manual-key-container-2fa">

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import API_URL from '../../config/api';
 import './Dashboard.css';
+import '../../styles/portal-perf.css';
 
 const ShieldCheck = ({ size, style }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={style}>
@@ -35,9 +36,10 @@ export function BoutiqueDashboard({ user }) {
     try {
       const [statsRes, ordersRes, bidsRes, productsRes] = await Promise.all([
         axios.get(`${API_URL}/api/dashboard/boutique`, { withCredentials: true }),
-        axios.get(`${API_URL}/api/orders/boutique`, { withCredentials: true }),
-        axios.get(`${API_URL}/api/bids/my-bids`, { withCredentials: true }),
-        axios.get(`${API_URL}/api/products/my-products`, { withCredentials: true })
+        // Dashboard sirf thode items dikhata hai, isliye limit ke saath mangte hain
+        axios.get(`${API_URL}/api/orders/boutique?limit=3`, { withCredentials: true }),
+        axios.get(`${API_URL}/api/bids/my-bids?limit=2`, { withCredentials: true }),
+        axios.get(`${API_URL}/api/products/my-products?limit=5`, { withCredentials: true })
       ]);
 
       if (statsRes.data.success) {
@@ -62,10 +64,10 @@ export function BoutiqueDashboard({ user }) {
   };
 
   const BOUTIQUE_STATS_CARDS = [
-    { label: 'Total Revenue', value: `PKR ${stats.totalRevenue.toLocaleString()}`, trend: '+12%', icon: <DollarSign size={20} /> },
-    { label: 'Total Orders', value: stats.totalOrders.toString(), trend: '+5', icon: <ShoppingCart size={20} /> },
-    { label: 'Active Products', value: stats.activeProducts.toString(), trend: '0', icon: <Package size={20} /> },
-    { label: 'Reputation', value: stats.reputation.toString(), trend: '+0.1', icon: <Star size={20} /> },
+    { label: 'Total Revenue', value: `PKR ${stats.totalRevenue.toLocaleString()}`, trend: '+12%', icon: <DollarSign size={20} />, to: '/boutique/analytics' },
+    { label: 'Total Orders', value: stats.totalOrders.toString(), trend: '+5', icon: <ShoppingCart size={20} />, to: '/boutique/orders' },
+    { label: 'Active Products', value: stats.activeProducts.toString(), trend: '0', icon: <Package size={20} />, to: '/boutique/products' },
+    { label: 'Reputation', value: stats.reputation.toString(), trend: '+0.1', icon: <Star size={20} />, to: '/boutique/analytics' },
   ];
 
   const isProfileComplete = boutiqueData?.address?.street && boutiqueData?.address?.city && boutiqueData?.address?.province && boutiqueData?.contact?.phone;
@@ -103,7 +105,7 @@ export function BoutiqueDashboard({ user }) {
           <div className="welcome-banner glass-card" style={{ 
             marginBottom: '3rem', 
             background: 'rgba(255, 255, 255, 0.7)', 
-            backdropFilter: 'blur(20px)',
+            backdropFilter: 'none',
             border: '1px solid rgba(255, 255, 255, 0.3)',
             padding: '3.5rem 2.5rem',
             flexDirection: 'column',
@@ -165,8 +167,8 @@ export function BoutiqueDashboard({ user }) {
           {/* Monochrome Black & White Stats Grid */}
           <div className="dash-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.5rem', marginBottom: '4rem' }}>
             {BOUTIQUE_STATS_CARDS.map((s) => (
-              <div key={s.label} className="dash-stat-card glass-card" style={{ 
-                background: '#ffffff', border: '1px solid #000000', padding: '2rem', borderRadius: '6px', boxShadow: '0 2px 8px rgba(0,0,0,0.02)'
+              <Link key={s.label} to={s.to} className="dash-stat-card glass-card" style={{
+                background: '#ffffff', color: '#000000', border: '1px solid #000000', padding: '2rem', borderRadius: '6px', boxShadow: '0 2px 8px rgba(0,0,0,0.02)', textDecoration: 'none', display: 'block', cursor: 'pointer'
               }}>
                 <div className="dash-stat-icon" style={{ background: '#000000', color: '#ffffff', borderRadius: '0', width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   {s.icon}
@@ -178,7 +180,7 @@ export function BoutiqueDashboard({ user }) {
                     {s.trend} <span style={{ opacity: 0.6 }}>performance index</span>
                   </p>
                 </div>
-              </div>
+              </Link>
             ))}
             
             {/* New Marketplace Alert Card */}
@@ -342,7 +344,7 @@ export function BoutiqueDashboard({ user }) {
                     alignItems: 'center', padding: '1.5rem', gap: '1rem',
                     borderBottom: i < products.length - 1 ? '1px solid #f5f5f5' : 'none'
                   }}>
-                    <img src={p.images?.[0] || 'https://via.placeholder.com/60x80'} alt={p.name} style={{ width: '60px', height: '80px', objectFit: 'cover' }} />
+                    <img loading="lazy" decoding="async" src={p.images?.[0] || 'https://via.placeholder.com/60x80'} alt={p.name} style={{ width: '60px', height: '80px', objectFit: 'cover' }} />
                     <div>
                       <p style={{ fontWeight: '600', fontSize: '0.9rem' }}>{p.name}</p>
                       <p style={{ fontSize: '0.75rem', color: '#999' }}>{p.category}</p>

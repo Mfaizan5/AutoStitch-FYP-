@@ -4,10 +4,12 @@ import {
   ArrowUp, ArrowDown, Users, CheckCircle, Clock, Scissors, 
   ShieldAlert, CreditCard, Send, X, AlertCircle, Building, Check
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import axios from 'axios';
 import API_URL from '../../config/api';
 import toast from 'react-hot-toast';
 import './BoutiqueManage.css';
+import '../../styles/portal-perf.css';
 
 export default function Analytics() {
   const [loading, setLoading] = useState(true);
@@ -188,17 +190,16 @@ export default function Analytics() {
             <div style={{ display: 'flex', gap: '14px', alignItems: 'center' }}>
               <button 
                 onClick={() => setShowPayoutModal(true)}
-                disabled={payoutData.availableBalance < 1000}
                 style={{
-                  background: payoutData.availableBalance >= 1000 ? '#000000' : '#f5f5f5',
-                  color: payoutData.availableBalance >= 1000 ? '#ffffff' : '#999999',
+                  background: '#000000',
+                  color: '#ffffff',
                   border: '1px solid #000000',
                   padding: '14px 28px',
                   fontWeight: 700,
                   fontSize: '0.8rem',
                   letterSpacing: '0.1em',
                   textTransform: 'uppercase',
-                  cursor: payoutData.availableBalance >= 1000 ? 'pointer' : 'not-allowed',
+                  cursor: 'pointer',
                   borderRadius: '4px',
                   display: 'flex',
                   alignItems: 'center',
@@ -419,18 +420,22 @@ export default function Analytics() {
           </h3>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '16px' }}>
             {[
-              { label: 'New Orders', count: stats.statusBreakdown.placed || 3, color: '#3b82f6' },
-              { label: 'Accepted / In Progress', count: stats.statusBreakdown.accepted || 4, color: '#10b981' },
-              { label: 'In Stitching & Tailoring', count: stats.statusBreakdown.in_production || 6, color: '#f59e0b' },
-              { label: 'Shipped / In Transit', count: stats.statusBreakdown.shipped || 3, color: '#6366f1' },
-              { label: 'Delivered to Customer', count: stats.statusBreakdown.delivered || 12, color: '#16a34a' },
+              { label: 'New Orders', status: 'placed', count: stats.statusBreakdown.placed || 3, color: '#3b82f6' },
+              { label: 'Accepted / In Progress', status: 'accepted', count: stats.statusBreakdown.accepted || 4, color: '#10b981' },
+              { label: 'In Stitching & Tailoring', status: 'in_production', count: stats.statusBreakdown.in_production || 6, color: '#f59e0b' },
+              { label: 'Shipped / In Transit', status: 'shipped', count: stats.statusBreakdown.shipped || 3, color: '#6366f1' },
+              { label: 'Delivered to Customer', status: 'delivered', count: stats.statusBreakdown.delivered || 12, color: '#16a34a' },
             ].map(item => (
-              <div key={item.label} style={{ padding: '16px', background: '#fafafa', border: '1px solid #eee', borderRadius: '4px' }}>
+              <Link
+                key={item.label}
+                to={`/boutique/orders?status=${item.status}`}
+                style={{ display: 'block', padding: '16px', background: '#fafafa', border: '1px solid #eee', borderRadius: '4px', textDecoration: 'none', color: 'inherit', cursor: 'pointer' }}
+              >
                 <span style={{ fontSize: '0.75rem', color: '#888', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{item.label}</span>
                 <p style={{ fontSize: '1.6rem', fontWeight: 700, margin: '6px 0 0 0', color: item.color, fontFamily: 'Playfair Display, serif' }}>
                   {item.count}
                 </p>
-              </div>
+              </Link>
             ))}
           </div>
         </div>

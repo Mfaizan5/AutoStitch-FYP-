@@ -263,7 +263,7 @@ export default function OrderDetail() {
               <div className="od-items-editorial">
                 {order.items.map((item, i) => (
                   <div key={i} className="od-item-v3" style={{ display: 'flex', gap: '20px', paddingBottom: '1.5rem', marginBottom: '1.5rem', borderBottom: '1px solid #f0f0f0' }}>
-                    <img 
+                    <img loading="lazy" decoding="async" 
                       src={item.image || item.product?.images?.[0] || getFallbackImage(order.customizationRequest || order._id)} 
                       alt={item.name} 
                       style={{ width: '80px', height: '105px', objectFit: 'cover', borderRadius: '2px' }}
@@ -379,7 +379,7 @@ export default function OrderDetail() {
                       ).map((imgUrl, imgIdx) => (
                         <div key={imgIdx} style={{ position: 'relative', border: '1px solid #e5e5e5', borderRadius: '4px', overflow: 'hidden', background: '#fafafa' }}>
                           <a href={imgUrl} target="_blank" rel="noreferrer" title="Click to view full high-res photo">
-                            <img 
+                            <img loading="lazy" decoding="async" 
                               src={imgUrl} 
                               alt={`Reference Design #${imgIdx + 1}`} 
                               style={{ width: '140px', height: '180px', objectFit: 'cover', display: 'block', cursor: 'zoom-in' }} 

@@ -7,6 +7,8 @@ import {
   MapPin, MessageSquarePlus, X, MessageSquare, Camera, Download
 } from 'lucide-react';
 import ProductCard from '../../components/ProductCard/ProductCard';
+import SaveImageButton from '../../components/SaveImageButton/SaveImageButton';
+import { fetchImageBlob, downloadBlob } from '../../utils/saveImage';
 import './ProductDetail.css';
 import TextType from '../../components/TextType/TextType';
 import { useCart } from '../../context/CartContext';
@@ -413,6 +415,19 @@ export default function ProductDetail() {
   const displayCurated = relatedProducts.length > 0 ? relatedProducts : MOCK_PRODUCTS.filter(p => p._id !== product?._id);
   const productImages = (product?.images && Array.isArray(product.images) && product.images.length > 0) ? product.images : [elan1];
 
+  // Pehle image device par save, phir AutoStitch Lab khulta hai jahan ye Base image ban jati hai
+  const handleCustomStitch = async () => {
+    const imageUrl = productImages[currentImageIndex] || productImages[0];
+    let blob = null;
+    try {
+      blob = await fetchImageBlob(imageUrl);
+      downloadBlob(blob, imageUrl, product?.name);
+    } catch {
+      // Download fail (CORS): Lab phir bhi khulega, base image user khud upload kar sakta hai
+    }
+    navigate('/autostitch', { state: { baseBlob: blob, baseName: product?.name } });
+  };
+
   return (
     <div className="editorial-product-page">
       {/* 0. Editorial Breadcrumbs */}
@@ -467,7 +482,8 @@ export default function ProductDetail() {
           {/* Left: Large Image */}
           <div className="product-image-section">
             <div className="main-editorial-image-wrapper">
-              <img src={productImages[currentImageIndex] || productImages[0]} alt={product.name} className="main-editorial-image" />
+              <img loading="lazy" decoding="async" src={productImages[currentImageIndex] || productImages[0]} alt={product.name} className="main-editorial-image" />
+              <SaveImageButton url={productImages[currentImageIndex] || productImages[0]} name={product.name} />
               {productImages.length > 1 && (
                 <>
                   <button className="pd-image-nav left" onClick={prevImage}><ChevronLeft size={24} /></button>
@@ -545,12 +561,9 @@ export default function ProductDetail() {
                 <Sparkles size={16} /> Virtual Try-On
               </button>
 
-              <Link
-                to={`/customize?id=${product._id}&name=${encodeURIComponent(product.name || 'Garment')}&image=${encodeURIComponent(productImages[0])}`}
-                className="ai-editorial-btn"
-              >
+              <button type="button" className="ai-editorial-btn" onClick={handleCustomStitch} style={{ cursor: 'pointer', font: 'inherit' }}>
                 <Scissors size={16} /> Custom Stitching
-              </Link>
+              </button>
 
               <Link to="/stores" className="find-in-store">
                 <MapPin size={14} /> Find in Store
@@ -762,7 +775,7 @@ export default function ProductDetail() {
             <div className="vto-modal-body">
               {/* Product Brief Banner */}
               <div className="vto-product-badge">
-                <img src={productImages[0]} alt={product.name} className="vto-badge-thumb" />
+                <img loading="lazy" decoding="async" src={productImages[0]} alt={product.name} className="vto-badge-thumb" />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p className="vto-badge-name">{product.name}</p>
                   <p className="vto-badge-meta">
@@ -805,7 +818,7 @@ export default function ProductDetail() {
                   ) : (
                     <div className="vto-preview-box">
                       <div style={{ position: 'relative', width: '100%', height: '280px', borderRadius: '2px', overflow: 'hidden', background: '#111', border: '1px solid #000' }}>
-                        <img src={tryOnPhoto} alt="Your Portrait" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                        <img loading="lazy" decoding="async" src={tryOnPhoto} alt="Your Portrait" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                         {!tryOnLoading && (
                           <button
                             type="button"
@@ -929,7 +942,7 @@ export default function ProductDetail() {
               <div key={p._id} className="editorial-product-card slider-card">
                 <div className="ep-image-wrap">
                   <Link to={`/products/${p._id}`}>
-                    <img src={p.images?.[0] || elan1} alt={p.name} className="ep-image" />
+                    <img loading="lazy" decoding="async" src={p.images?.[0] || elan1} alt={p.name} className="ep-image" />
                   </Link>
                   <button
                     className="ep-wishlist-btn"

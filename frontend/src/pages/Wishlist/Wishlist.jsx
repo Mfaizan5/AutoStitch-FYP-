@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Heart, ShoppingCart, Trash2, Sparkles, X } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
+import SaveImageButton from '../../components/SaveImageButton/SaveImageButton';
 import './Wishlist.css';
 
 export default function Wishlist() {
@@ -36,8 +37,9 @@ export default function Wishlist() {
               <div key={item._id} className="wishlist-card-premium animate-fade-in">
                 <div className="wl-img-container">
                   <Link to={`/products/${item._id}`}>
-                    <img src={item.images[0]} alt={item.name} />
+                    <img loading="lazy" decoding="async" src={item.images[0]} alt={item.name} />
                   </Link>
+                  <SaveImageButton url={item.images[0]} name={item.name} />
                   <div className="wl-overlay-actions">
                     <button className="wl-action-btn-v2" title="Remove from Curations" onClick={() => removeFromWishlist(item._id)}>
                       <X size={18} />

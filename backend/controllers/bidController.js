@@ -213,14 +213,6 @@ const acceptBid = async (req, res) => {
       return res.status(400).json({ success: false, message: `This bid is already ${bid.status}` });
     }
 
-    // Pre-check Stripe availability BEFORE creating any order
-    if (paymentMethod === 'card' && !process.env.STRIPE_SECRET_KEY) {
-      return res.status(400).json({
-        success: false,
-        message: 'Stripe payment is not configured on this server. Please choose Cash on Delivery (COD).'
-      });
-    }
-
     // Fetch the original product being customized to get its image
     const Product = require('../models/Product');
     const mongoose = require('mongoose');
@@ -268,39 +260,6 @@ const acceptBid = async (req, res) => {
       });
 
       let stripeSessionUrl = null;
-      if (paymentMethod === 'card') {
-        try {
-          const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
-          const session = await stripe.checkout.sessions.create({
-            payment_method_types: ['card'],
-            line_items: [
-              {
-                price_data: {
-                  currency: 'usd',
-                  product_data: {
-                    name: `Bespoke Proposal - Custom Design: ${request.description.substring(0, 30)}...`,
-                  },
-                  unit_amount: Math.round((bid.price / (parseFloat(process.env.EXCHANGE_RATE_PKR_USD) || 280)) * 100),
-                },
-                quantity: 1,
-              },
-            ],
-            mode: 'payment',
-            success_url: `${process.env.CLIENT_URL}/bids?success=true&orderId=${order._id}&session_id={CHECKOUT_SESSION_ID}`,
-            cancel_url: `${process.env.CLIENT_URL}/bids?canceled=true`,
-            client_reference_id: order._id.toString(),
-            customer_email: req.user.email,
-          });
-
-          order.stripePaymentIntentId = session.id;
-          await order.save();
-          stripeSessionUrl = session.url;
-        } catch (stripeErr) {
-          console.error('[AcceptBid] Stripe session creation failed:', stripeErr);
-          await Order.findByIdAndDelete(order._id);
-          return res.status(500).json({ success: false, message: 'Failed to initialize payment gateway session' });
-        }
-      }
 
       // Mark this bid as accepted
       bid.status = 'accepted';
@@ -430,13 +389,16 @@ const getMyBids = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Boutique not found' });
     }
 
-    const bids = await Bid.find({ boutique: boutique._id, status: 'pending' })
+    // Optional ?limit= (dashboard ke liye). Bina limit ke purana behavior.
+    const limit = parseInt(req.query.limit, 10);
+    let query = Bid.find({ boutique: boutique._id, status: 'pending' })
       .sort('-createdAt')
       .populate({
         path: 'customizationRequest',
         populate: { path: 'customer', select: 'name' }
-      })
-      .lean();
+      });
+    if (limit > 0) query = query.limit(Math.min(limit, 100));
+    const bids = await query.lean();
 
     res.json({ success: true, bids });
   } catch (error) {

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { 
   Users, Package, Store, ShieldCheck, TrendingUp, 
   DollarSign, AlertTriangle, ChevronRight, BarChart2, Eye,
@@ -11,9 +11,38 @@ import API_URL from '../../config/api';
 import toast from 'react-hot-toast';
 import '../BoutiqueManage/BoutiqueManage.css';
 import './Admin.css';
+import '../../styles/portal-perf.css';
+
+const DetailRow = ({ label, value }) => (
+  <div style={{ display: 'flex', gap: '10px', padding: '8px 0', borderBottom: '1px solid #f0f0f0', fontSize: '0.85rem' }}>
+    <span style={{ minWidth: '160px', color: '#64748b', fontWeight: 600 }}>{label}</span>
+    <span style={{ color: '#0f172a', wordBreak: 'break-word' }}>{value || '—'}</span>
+  </div>
+);
+
+const DetailImage = ({ label, src }) => (
+  <div style={{ flex: 1, minWidth: '180px' }}>
+    <p style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748b', margin: '0 0 6px 0' }}>{label}</p>
+    {src ? (
+      <a href={src} target="_blank" rel="noopener noreferrer">
+        <img src={src} alt={label} style={{ width: '100%', maxHeight: '260px', objectFit: 'contain', border: '1px solid #e5e5e5', background: '#fafafa' }} />
+      </a>
+    ) : (
+      <p style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Not uploaded</p>
+    )}
+  </div>
+);
+
+const DetailSection = ({ title, children }) => (
+  <div style={{ marginTop: '1.5rem' }}>
+    <h4 style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#000', margin: '0 0 6px 0' }}>{title}</h4>
+    {children}
+  </div>
+);
 
 export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState('overview');
+  const navigate = useNavigate();
   const [stats, setStats] = useState({
     totalUsers: 0,
     activeProducts: 0,
@@ -21,6 +50,7 @@ export default function AdminDashboard() {
     totalRevenue: 0
   });
   const [pendingBoutiques, setPendingBoutiques] = useState([]);
+  const [detailBoutique, setDetailBoutique] = useState(null);
   const [loading, setLoading] = useState(true);
 
   // Support Tickets State
@@ -156,15 +186,21 @@ export default function AdminDashboard() {
   };
 
   const dashboardStats = [
-    { label: 'Total Users', value: (stats.totalUsers || 0).toLocaleString(), icon: <Users size={18} />, change: '+12% this month' },
-    { label: 'Active Products', value: (stats.activeProducts || 0).toLocaleString(), icon: <Package size={18} />, change: 'Across all ateliers' },
-    { label: 'Registered Boutiques', value: (stats.registeredBoutiques || 0).toLocaleString(), icon: <Store size={18} />, change: `${stats.pendingBoutiques || 0} pending review` },
-    { label: 'Newsletter Subscribers', value: (stats.totalSubscribers || 0).toLocaleString(), icon: <Mail size={18} />, change: 'Audience reach' },
-    { label: 'Gross Platform GMV', value: `PKR ${(stats.totalRevenue || 0).toLocaleString()}`, icon: <DollarSign size={18} />, change: '+18.4% performance' },
-    { label: 'Platform Net Take (10%)', value: `PKR ${(stats.platformCommission || Math.round((stats.totalRevenue || 0) * 0.10)).toLocaleString()}`, icon: <TrendingUp size={18} />, change: 'Automated commission' },
+    { label: 'Total Users', value: (stats.totalUsers || 0).toLocaleString(), icon: <Users size={18} />, change: '+12% this month', to: '/admin/users' },
+    { label: 'Active Products', value: (stats.activeProducts || 0).toLocaleString(), icon: <Package size={18} />, change: 'Across all ateliers', to: '/admin/listings' },
+    { label: 'Registered Boutiques', value: (stats.registeredBoutiques || 0).toLocaleString(), icon: <Store size={18} />, change: `${stats.pendingBoutiques || 0} pending review`, to: '/boutiques' },
+    { label: 'Newsletter Subscribers', value: (stats.totalSubscribers || 0).toLocaleString(), icon: <Mail size={18} />, change: 'Audience reach', tab: 'subscribers' },
+    { label: 'Gross Platform GMV', value: `PKR ${(stats.totalRevenue || 0).toLocaleString()}`, icon: <DollarSign size={18} />, change: '+18.4% performance', tab: 'payouts' },
+    { label: 'Platform Net Take (10%)', value: `PKR ${(stats.platformCommission || Math.round((stats.totalRevenue || 0) * 0.10)).toLocaleString()}`, icon: <TrendingUp size={18} />, change: 'Automated commission', tab: 'payouts' },
     { label: 'Total Orders', value: (stats.totalOrdersCount || 0).toLocaleString(), icon: <BarChart2 size={18} />, change: 'Standard & bespoke' },
     { label: 'Active Custom Bids', value: (stats.activeBidsCount || 0).toLocaleString(), icon: <Sparkles size={18} />, change: 'In live bidding' },
   ];
+
+  // Card par click: tab switch ya route change, warna card click se kuch nahi hota
+  const handleKpiClick = (s) => {
+    if (s.tab) handleTabSwitch(s.tab);
+    else if (s.to) navigate(s.to);
+  };
 
   const handleApprove = async (id) => {
     try {
@@ -194,6 +230,87 @@ export default function AdminDashboard() {
 
   return (
     <div className="manage-page page-enter">
+      {detailBoutique && (() => {
+        const b = detailBoutique;
+        const address = [b.address?.street, b.address?.city, b.address?.province, b.address?.postalCode].filter(Boolean).join(', ');
+        const closeDetail = () => setDetailBoutique(null);
+        return (
+          <div onClick={closeDetail} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+            <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', width: '100%', maxWidth: '860px', maxHeight: '90vh', overflowY: 'auto', padding: '2rem', borderRadius: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
+                <div>
+                  <span style={{ fontSize: '0.6rem', fontWeight: 800, background: '#000', color: '#fff', padding: '2px 8px', textTransform: 'uppercase' }}>
+                    {b.kyc?.status === 'pending' ? 'KYC PENDING' : 'NEW BOUTIQUE'}
+                  </span>
+                  <h2 style={{ fontFamily: '"Tenor Sans", serif', fontSize: '1.6rem', margin: '8px 0 0 0' }}>{b.name}</h2>
+                  {b.description && <p style={{ margin: '6px 0 0 0', fontSize: '0.85rem', color: '#475569' }}>{b.description}</p>}
+                </div>
+                <button onClick={closeDetail} style={{ background: 'none', border: 'none', fontSize: '1.6rem', cursor: 'pointer', lineHeight: 1 }} aria-label="Close">×</button>
+              </div>
+
+              <DetailSection title="Images">
+                <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+                  <DetailImage label="Shop Image" src={b.kyc?.shopImage} />
+                  <DetailImage label="Shop Visiting Card" src={b.kyc?.visitingCardImage} />
+                </div>
+                <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginTop: '1rem' }}>
+                  <DetailImage label="Logo" src={b.logo} />
+                  <DetailImage label="Cover Image" src={b.coverImage} />
+                </div>
+              </DetailSection>
+
+              <DetailSection title="KYC">
+                <DetailRow label="CNIC" value={b.kyc?.cnic} />
+                <DetailRow label="Status" value={b.kyc?.status} />
+                <DetailRow label="Business Certificate / NTN" value={b.kyc?.businessCertificate} />
+                <DetailRow label="Review Notes" value={b.kyc?.reviewNotes} />
+                <DetailRow label="Submitted" value={b.kyc?.submittedAt ? new Date(b.kyc.submittedAt).toLocaleString() : ''} />
+                <DetailRow label="Reviewed" value={b.kyc?.reviewedAt ? new Date(b.kyc.reviewedAt).toLocaleString() : ''} />
+              </DetailSection>
+
+              <DetailSection title="Owner">
+                <DetailRow label="Name" value={b.owner?.name} />
+                <DetailRow label="Email" value={b.owner?.email} />
+                <DetailRow label="Phone" value={b.owner?.phone} />
+              </DetailSection>
+
+              <DetailSection title="Shop Details">
+                <DetailRow label="Address" value={address} />
+                <DetailRow label="Contact Phone" value={b.contact?.phone} />
+                <DetailRow label="Contact Email" value={b.contact?.email} />
+                <DetailRow label="Website" value={b.contact?.website} />
+                <DetailRow label="Categories" value={(b.category || []).join(', ')} />
+                <DetailRow label="Shipping Zones" value={(b.shippingZones || []).join(', ')} />
+                <DetailRow label="Instagram" value={b.socialLinks?.instagram} />
+                <DetailRow label="Facebook" value={b.socialLinks?.facebook} />
+              </DetailSection>
+
+              <DetailSection title="Bank Details">
+                <DetailRow label="Bank Name" value={b.bankDetails?.bankName} />
+                <DetailRow label="Account Title" value={b.bankDetails?.accountTitle} />
+                <DetailRow label="Account Number" value={b.bankDetails?.accountNumber} />
+                <DetailRow label="IBAN" value={b.bankDetails?.iban} />
+              </DetailSection>
+
+              <DetailSection title="Account">
+                <DetailRow label="Approved" value={b.isApproved ? 'Yes' : 'No'} />
+                <DetailRow label="Active" value={b.isActive ? 'Yes' : 'No'} />
+                <DetailRow label="Reputation" value={String(b.reputationScore ?? 0)} />
+                <DetailRow label="Created" value={b.createdAt ? new Date(b.createdAt).toLocaleString() : ''} />
+                <DetailRow label="Boutique ID" value={b._id} />
+              </DetailSection>
+
+              <div style={{ display: 'flex', gap: '10px', marginTop: '2rem' }}>
+                <button className="btn-black-premium" style={{ flex: 1, padding: '12px 16px', fontSize: '0.75rem' }} onClick={async () => { await handleApprove(b._id); closeDetail(); }}>Approve</button>
+                <button className="pc-action-btn" style={{ flex: 1, justifyContent: 'center', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', padding: '12px 16px' }} onClick={async () => { await handleReject(b._id); closeDetail(); }}>
+                  <XCircle size={14} /> Reject
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       <div className="manage-container" style={{ maxWidth: '1300px', margin: '0 auto' }}>
         <div className="manage-header-center">
           <h1 className="manage-title-serif">Command <span className="text-gradient">Center</span></h1>
@@ -263,7 +380,7 @@ export default function AdminDashboard() {
                 </div>
 
                 <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
-                  <div style={{ background: '#ffffff', border: '1px solid #000000', padding: '12px 20px', borderRadius: '4px', textAlign: 'center' }}>
+                  <div onClick={() => handleTabSwitch('payouts')} style={{ background: '#ffffff', border: '1px solid #000000', padding: '12px 20px', borderRadius: '4px', textAlign: 'center', cursor: 'pointer' }}>
                     <span style={{ fontSize: '0.7rem', color: '#666666', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Platform Cut (10%)</span>
                     <p style={{ margin: '4px 0 0 0', fontWeight: 700, fontSize: '1.2rem', color: '#000000' }}>
                       PKR {(stats.platformCommission || Math.round((stats.totalRevenue || 0) * 0.10)).toLocaleString()}
@@ -321,7 +438,7 @@ export default function AdminDashboard() {
               marginBottom: '3.5rem' 
             }}>
               {dashboardStats.map(s => (
-                <div key={s.label} className="dash-stat-card glass-card" style={{ 
+                <div key={s.label} onClick={() => handleKpiClick(s)} className="dash-stat-card glass-card" style={{ cursor: s.to || s.tab ? 'pointer' : 'default',
                   background: '#ffffff', 
                   border: '1px solid #000000', 
                   padding: '1.8rem',
@@ -366,7 +483,7 @@ export default function AdminDashboard() {
                     </div>
                   ) : (
                     pendingBoutiques.map(boutique => (
-                      <div key={boutique._id} className="product-card-premium" style={{ padding: '1.2rem', background: '#fff', border: '1px solid #e5e5e5' }}>
+                      <div key={boutique._id} className="product-card-premium" onClick={() => setDetailBoutique(boutique)} style={{ padding: '1.2rem', background: '#fff', border: '1px solid #e5e5e5', cursor: 'pointer' }}>
                         <div className="pc-info-main" style={{ flex: 1 }}>
                           <div style={{ display: 'flex', gap: '10px', marginBottom: '4px', alignItems: 'center' }}>
                             <span style={{ fontSize: '0.55rem', fontWeight: '800', background: '#000', color: '#fff', padding: '2px 8px', textTransform: 'uppercase' }}>
@@ -411,8 +528,8 @@ export default function AdminDashboard() {
                           </div>
                         </div>
                         <div className="pc-actions" style={{ marginLeft: '1rem', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                          <button className="btn-black-premium" style={{ padding: '8px 16px', fontSize: '0.68rem', width: '100%' }} onClick={() => handleApprove(boutique._id)}>Approve</button>
-                          <button className="pc-action-btn" title="Reject Application" style={{ width: '100%', justifyContent: 'center', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.68rem' }} onClick={() => handleReject(boutique._id)}>
+                          <button className="btn-black-premium" style={{ padding: '8px 16px', fontSize: '0.68rem', width: '100%' }} onClick={(e) => { e.stopPropagation(); handleApprove(boutique._id); }}>Approve</button>
+                          <button className="pc-action-btn" title="Reject Application" style={{ width: '100%', justifyContent: 'center', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.68rem' }} onClick={(e) => { e.stopPropagation(); handleReject(boutique._id); }}>
                             <XCircle size={14} /> Reject
                           </button>
                         </div>

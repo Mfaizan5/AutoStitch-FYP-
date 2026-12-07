@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Mail, Lock, Sparkles, ArrowRight, ShieldCheck, KeyRound } from 'lucide-react';
 import { FaGoogle, FaFacebookF } from 'react-icons/fa6';
-import ReCAPTCHA from 'react-google-recaptcha';
+import TurnstileWidget from '../../components/TurnstileWidget/TurnstileWidget';
 import { useGoogleLogin } from '@react-oauth/google';
 import { loginWithFacebook as triggerFBLogin } from '../../utils/fbSDK';
 import Logo from '../../components/Logo/Logo';
@@ -17,6 +17,7 @@ export default function Login({ onLogin }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [captchaToken, setCaptchaToken] = useState(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
 
   // 2FA Challenge State
   const [requires2FA, setRequires2FA] = useState(false);
@@ -43,8 +44,8 @@ export default function Login({ onLogin }) {
       setError('Please enter a valid email domain (e.g., .com, .net)');
       return;
     }
-    if (import.meta.env.VITE_RECAPTCHA_SITE_KEY && !captchaToken) {
-      setError('Please complete the reCAPTCHA verification.');
+    if (import.meta.env.VITE_TURNSTILE_SITE_KEY && !captchaToken) {
+      setError('Please complete the captcha verification.');
       return;
     }
     setLoading(true);
@@ -71,6 +72,8 @@ export default function Login({ onLogin }) {
       navigate(data.user.role === 'admin' ? '/admin' : data.user.role === 'boutique_owner' ? '/boutique/dashboard' : '/dashboard');
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Login failed. Please try again.');
+      setCaptchaToken(null);
+      setCaptchaKey((k) => k + 1);
     } finally {
       setLoading(false);
     }
@@ -249,12 +252,12 @@ export default function Login({ onLogin }) {
                   <Link to="/forgot-password?portal=customer" name="forgot" className="forgot-pass-link">Forgot Password?</Link>
                 </div>
 
-                {import.meta.env.VITE_RECAPTCHA_SITE_KEY && (
+                {import.meta.env.VITE_TURNSTILE_SITE_KEY && (
                   <div className="form-group-v2" style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
-                    <ReCAPTCHA
-                      sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}
-                      onChange={(token) => setCaptchaToken(token)}
-                      onExpired={() => setCaptchaToken(null)}
+                    <TurnstileWidget
+                      key={captchaKey}
+                      onVerify={(token) => setCaptchaToken(token)}
+                      onExpire={() => setCaptchaToken(null)}
                     />
                   </div>
                 )}

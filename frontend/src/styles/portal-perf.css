@@ -1,0 +1,7 @@
+/* Boutique aur Admin portals ke liye performance override.
+   Blur har card par GPU par bhari padta tha; ab portal pages par blur nahi hota.
+   Imported last in each portal page so it wins over index.css. */
+.glass-card {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}

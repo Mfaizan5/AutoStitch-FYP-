@@ -12,6 +12,7 @@ const {
 } = require('../controllers/tryOnController');
 const { optionalAuth, protect } = require('../middleware/authMiddleware');
 const { vtoLimiter } = require('../middleware/rateLimiter');
+const { runFashnTryOn } = require('../controllers/fashnController');
 
 // Direct Device Download Stream (Forces Attachment Save)
 router.get('/download', downloadRender);
@@ -28,5 +29,6 @@ router.get('/catalog', getTryOnCatalog);
 
 // Instant Synchronous Endpoint
 router.post('/process', vtoLimiter, processTryOn);
+router.post('/fashn', vtoLimiter, optionalAuth, runFashnTryOn);
 
 module.exports = router;

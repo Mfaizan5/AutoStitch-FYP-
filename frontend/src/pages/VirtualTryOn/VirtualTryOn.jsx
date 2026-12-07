@@ -39,6 +39,7 @@ export default function VirtualTryOn() {
   const [errorDetails, setErrorDetails] = useState(null);
 
   const fileInputRef = useRef(null);
+  const garmentFileRef = useRef(null);
   const sliderRef = useRef(null);
   const { addToCart } = useCart();
 
@@ -58,6 +59,14 @@ export default function VirtualTryOn() {
     const boutiqueId = searchParams.get('boutique');
 
     if (garmentId && garmentImage) {
+      // Naya outfit: pichla garment, result aur progress reset karein, taake purani image na dikhe
+      setStep('upload');
+      setGeneratedTryOnImage(null);
+      setErrorDetails(null);
+      setProgress(0);
+      setCurrentStage(0);
+      setRating(0);
+      setIsSubmitting(false);
       setSelectedGarment({
         _id: garmentId,
         name: garmentName || 'Selected Item',
@@ -87,6 +96,10 @@ export default function VirtualTryOn() {
   // Real AI Virtual Try-On Generation
   const handleGenerate = async () => {
     if (!userPhoto || !selectedGarment || isSubmitting) return;
+    if (selectedGarment.custom) {
+      toast.error('Uploaded garment ke liye "Generate with API" use karein');
+      return;
+    }
 
     setIsSubmitting(true);
     setStep('processing');
@@ -176,6 +189,79 @@ export default function VirtualTryOn() {
       setIsSubmitting(false);
       setStep('upload');
       const msg = err.response?.data?.message || err.message || 'Failed to start try-on job';
+      setErrorDetails(msg);
+      toast.error(msg);
+    }
+  };
+
+  // Garment box mein upload ki gayi photo ko garment ki tarah select karta hai
+  const handleGarmentFileChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Sirf image file choose karein');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Image 10MB se chhoti honi chahiye');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setSelectedGarment({
+        _id: `custom-${Date.now()}`,
+        name: file.name.replace(/\.[^.]+$/, '') || 'Uploaded garment',
+        image: reader.result,
+        images: [reader.result],
+        category: 'Custom',
+        price: 0,
+        boutique: null,
+        custom: true,
+      });
+      setErrorDetails(null);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // "Generate with API": FASHN cloud API backend ke zariye chalti hai (key server par hai)
+  const handleGenerateWithApi = async () => {
+    if (!userPhoto || !selectedGarment || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setStep('processing');
+    setCurrentStage(0);
+    setProgress(0);
+    setErrorDetails(null);
+
+    const interval = setInterval(() => {
+      setProgress((prev) => (prev < 90 ? prev + 2 : prev));
+    }, 1000);
+
+    try {
+      const { data } = await axios.post(`${API_URL}/api/vto/fashn`, {
+        modelImage: userPhoto,
+        garmentImage: selectedGarment.image || selectedGarment.images?.[0],
+        category: 'auto',
+      }, { withCredentials: true });
+
+      clearInterval(interval);
+      if (!data.success || !data.resultUrl) {
+        throw new Error(data.message || 'Try-on result nahi aaya.');
+      }
+
+      setProgress(100);
+      setCurrentStage(3);
+      setGeneratedTryOnImage(data.resultUrl);
+      setIsSubmitting(false);
+      setStep('result');
+      toast.success('Virtual Try-On (API) generated successfully!');
+    } catch (err) {
+      clearInterval(interval);
+      setIsSubmitting(false);
+      setStep('upload');
+      const msg = err.response?.data?.message || err.message || 'Try-on fail ho gaya';
       setErrorDetails(msg);
       toast.error(msg);
     }
@@ -387,7 +473,7 @@ export default function VirtualTryOn() {
                   >
                     {userPhoto ? (
                       <>
-                        <img src={userPhoto} alt="Your photo" className="upload-preview" />
+                        <img loading="lazy" decoding="async" src={userPhoto} alt="Your photo" className="upload-preview" />
                         <button className="upload-remove" onClick={(e) => { e.stopPropagation(); setUserPhoto(null); }}>
                           <X size={16} />
                         </button>
@@ -490,7 +576,7 @@ export default function VirtualTryOn() {
                   }}>
                     {selectedGarment ? (
                       <>
-                        <img 
+                        <img loading="lazy" decoding="async" 
                           src={selectedGarment.image || selectedGarment.images?.[0]} 
                           alt={selectedGarment.name} 
                           className="upload-preview" 
@@ -532,9 +618,21 @@ export default function VirtualTryOn() {
                         <p style={{ fontSize: '0.85rem', color: '#666', lineHeight: '1.5', maxWidth: '260px', margin: '6px 0 12px 0' }}>
                           Choose a piece from the boutique collection below or visit the boutique catalogue.
                         </p>
-                        <Link to="/boutiques" className="btn btn-outline btn-sm">
-                          <ShoppingCart size={14} /> Browse Boutiques
-                        </Link>
+                        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                          <Link to="/boutiques" className="btn btn-outline btn-sm">
+                            <ShoppingCart size={14} /> Browse Boutiques
+                          </Link>
+                          <button type="button" className="btn btn-outline btn-sm" onClick={() => garmentFileRef.current?.click()}>
+                            <Upload size={14} /> Choose Photo
+                          </button>
+                        </div>
+                        <input
+                          ref={garmentFileRef}
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          style={{ display: 'none' }}
+                          onChange={handleGarmentFileChange}
+                        />
                       </>
                     )}
                   </div>
@@ -577,7 +675,7 @@ export default function VirtualTryOn() {
                             transition: 'all 0.2s ease', position: 'relative'
                           }}
                         >
-                          <img 
+                          <img loading="lazy" decoding="async" 
                             src={g.images?.[0]} 
                             alt={g.name} 
                             style={{ width: '100%', height: '140px', objectFit: 'cover' }} 
@@ -644,13 +742,24 @@ export default function VirtualTryOn() {
 
               {/* Action Button */}
               <div className="upload-action" style={{ width: '100%', maxWidth: '400px', margin: '2rem auto 0 auto' }}>
-                <button
-                  className="btn-black"
-                  onClick={handleGenerate}
-                  disabled={!userPhoto || !selectedGarment || isSubmitting}
-                >
-                  Generate AI Virtual Try-On
-                </button>
+                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                  <button
+                    className="btn-black"
+                    onClick={handleGenerateWithApi}
+                    disabled={!userPhoto || !selectedGarment || isSubmitting}
+                    style={{ flex: 1, minWidth: '150px', background: '#000', color: '#fff', cursor: !userPhoto || !selectedGarment || isSubmitting ? 'not-allowed' : 'pointer' }}
+                  >
+                    Generate with API
+                  </button>
+                  <button
+                    className="btn-black"
+                    onClick={handleGenerate}
+                    disabled={!userPhoto || !selectedGarment || isSubmitting}
+                    style={{ flex: 1, minWidth: '150px', background: '#000', color: '#fff', cursor: !userPhoto || !selectedGarment || isSubmitting ? 'not-allowed' : 'pointer' }}
+                  >
+                    Generate with model
+                  </button>
+                </div>
                 {(!userPhoto || !selectedGarment) && (
                   <p className="upload-action-hint text-muted" style={{ marginTop: '8px', fontSize: '0.8rem', textAlign: 'center' }}>
                     <AlertCircle size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '4px' }} />

@@ -112,7 +112,7 @@ const createOrder = async (req, res) => {
     const { items, shippingAddress, paymentMethod, couponCode, notes } = parsed.data;
 
     // Pre-check Stripe availability before reserving inventory or creating order
-    if (['card', 'stripe_full', 'stripe_installment'].includes(paymentMethod) && !stripe) {
+    if (['stripe_full', 'stripe_installment'].includes(paymentMethod) && !stripe) {
       return res.status(400).json({
         success: false,
         message: 'Stripe payment is not configured on this server. Please select Cash on Delivery (COD).'
@@ -230,8 +230,7 @@ const createOrder = async (req, res) => {
     }
 
     let stripeSessionUrl = null;
-
-    if (['card', 'stripe_full', 'stripe_installment'].includes(paymentMethod)) {
+    if (['stripe_full', 'stripe_installment'].includes(paymentMethod)) {
       try {
         const exchangeRate = parseFloat(process.env.EXCHANGE_RATE_PKR_USD) || 280;
 
@@ -416,7 +415,9 @@ const getBoutiqueOrders = async (req, res) => {
     }
 
     require('../models/CustomizationRequest');
-    const orders = await Order.find({
+    // Optional ?limit= (dashboard ke liye). Bina limit ke purana behavior: sab orders.
+    const limit = parseInt(req.query.limit, 10);
+    let query = Order.find({
       $or: [
         { boutique: boutique._id },
         { 'items.boutique': boutique._id }
@@ -425,8 +426,9 @@ const getBoutiqueOrders = async (req, res) => {
       .sort({ createdAt: -1 })
       .populate('customer', 'name email phone')
       .populate('items.product', 'images name')
-      .populate('customizationRequest')
-      .lean();
+      .populate('customizationRequest');
+    if (limit > 0) query = query.limit(Math.min(limit, 100));
+    const orders = await query.lean();
 
     res.json({ success: true, count: orders.length, orders });
   } catch (error) {

@@ -199,8 +199,8 @@
 }
 
 .wl-cart-btn-v2:disabled {
-  background: #eee;
-  color: #aaa;
+  background: #000000;
+  color: #ffffff;
   cursor: not-allowed;
 }
 

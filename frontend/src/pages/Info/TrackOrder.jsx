@@ -384,7 +384,7 @@ export default function TrackOrder() {
                   <div className="od-items-editorial">
                     {order.items?.map((item, i) => (
                       <div key={i} className="od-item-v3" style={{ display: 'flex', gap: '20px', paddingBottom: '1.5rem', marginBottom: '1.5rem', borderBottom: '1px solid #f0f0f0' }}>
-                        <img 
+                        <img loading="lazy" decoding="async" 
                           src={item.image || item.product?.images?.[0] || 'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?w=200'} 
                           alt={item.name} 
                           style={{ width: '80px', height: '105px', objectFit: 'cover', borderRadius: '2px', border: '1px solid #eee' }}

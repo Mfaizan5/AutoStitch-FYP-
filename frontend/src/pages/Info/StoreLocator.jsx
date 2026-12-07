@@ -13,7 +13,6 @@ const DEFAULT_STORES = [
     city: 'Faisalabad',
     name: 'Auto Stitch Experience Center',
     address: 'FAST-NU, FAST Square, 9 Km from Faisalabad Motorway Interchange towards Chiniot',
-    phone: '+92 325 2204959',
     hours: 'Mon - Sat: 09 AM - 06 PM',
     latitude: 31.481525,
     longitude: 73.018659,
@@ -229,7 +228,7 @@ export default function StoreLocator() {
 
             <div className="info-group">
               <span className="info-label">Contact</span>
-              <p className="info-text">Phone: {activeStore.phone}</p>
+              {activeStore.phone && <p className="info-text">Phone: {activeStore.phone}</p>}
               <p className="info-text">Email: autostitchsecurity@gmail.com</p>
             </div>
 

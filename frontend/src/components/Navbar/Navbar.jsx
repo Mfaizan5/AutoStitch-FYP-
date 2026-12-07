@@ -97,26 +97,36 @@ export default function Navbar({ user, wishlistCount = 0, onLogout }) {
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifs, setNotifs] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  // Badge ka count list se hi nikalta hai, taake list aur number hamesha match karein
+  const unreadCount = notifs.filter(n => !n.isRead).length;
 
   const fetchNotifs = async () => {
     if (!user) return;
     try {
       const { data } = await axios.get(`${API_URL}/api/notifications`, { withCredentials: true });
       setNotifs(data.notifications || []);
-      setUnreadCount(data.unreadCount || 0);
     } catch (err) { console.error(err); }
   };
 
-  const socket = getSocket();
+  // Ek notification click hone par use read karke badge count kam karein
+  const markOneRead = async (n) => {
+    if (n.isRead) return;
+    setNotifs(prev => prev.map(item => (item._id === n._id ? { ...item, isRead: true } : item)));
+    try {
+      await axios.patch(`${API_URL}/api/notifications/${n._id}/read`, {}, { withCredentials: true });
+    } catch (err) {
+      console.error(err);
+      fetchNotifs(); // server se sahi state wapas lein
+    }
+  };
 
   useEffect(() => {
     fetchNotifs();
 
+    const socket = getSocket();
     if (socket) {
       socket.on('new_notification', (notif) => {
         setNotifs(prev => [notif, ...prev]);
-        setUnreadCount(prev => prev + 1);
         toast.success(`New Notification: ${notif.title}`, {
           icon: '🔔',
           duration: 4000
@@ -127,7 +137,7 @@ export default function Navbar({ user, wishlistCount = 0, onLogout }) {
     return () => {
       if (socket) socket.off('new_notification');
     };
-  }, [user, socket]);
+  }, [user]);
 
   return (
     <>
@@ -159,11 +169,14 @@ export default function Navbar({ user, wishlistCount = 0, onLogout }) {
                 { label: 'Shop All', href: '/catalogue' },
                 { label: 'Curated For You', href: '/recommendations', tag: 'AI' },
                 { label: 'Virtual Try-On', href: '/try-on', tag: 'AI' },
+                { label: 'Customize Stitching', href: '/autostitch', tag: 'AI' },
                 { label: 'Boutiques', href: '/boutiques' },
+                /* DISABLED: Custom Stitching menu item (purana /customize flow). Wapas chalu karne ke liye comment hatayein.
                 {
                   label: 'Custom Stitching',
                   href: user?.role === 'boutique_owner' ? '/boutique/bids' : '/customize'
                 },
+                */
                 {
                   label: 'Live Bidding',
                   href: user?.role === 'boutique_owner' ? '/boutique/bids' : '/bids'
@@ -176,7 +189,7 @@ export default function Navbar({ user, wishlistCount = 0, onLogout }) {
           {/* Center: Logo */}
           <div className="nav-group-center-v2">
             <Link to="/" className="navbar-logo-v2" aria-label="Auto Stitch Home">
-              <img src={logoMain} alt="Auto Stitch" className="navbar-logo-img" />
+              <img loading="lazy" decoding="async" src={logoMain} alt="Auto Stitch" className="navbar-logo-img" />
             </Link>
           </div>
 
@@ -194,6 +207,7 @@ export default function Navbar({ user, wishlistCount = 0, onLogout }) {
                     <div className="notif-header">
                       <span>Notifications</span>
                       <button className="mark-all-btn" onClick={async () => {
+                        setNotifs(prev => prev.map(item => ({ ...item, isRead: true })));
                         await axios.patch(`${API_URL}/api/notifications/read-all`, {}, { withCredentials: true });
                         fetchNotifs();
                       }}>Mark all as read</button>
@@ -207,7 +221,7 @@ export default function Navbar({ user, wishlistCount = 0, onLogout }) {
                             key={n._id}
                             to={n.link || '#'}
                             className={`notif-item ${!n.isRead ? 'unread' : ''}`}
-                            onClick={() => setNotifOpen(false)}
+                            onClick={() => { markOneRead(n); setNotifOpen(false); }}
                           >
                             <div className="notif-icon">
                               {n.type === 'bid_accepted' ? <CheckCircle size={16} /> : <Info size={16} />}

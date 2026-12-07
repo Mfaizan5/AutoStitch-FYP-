@@ -58,13 +58,19 @@ const getBoutiqueStats = async (req, res) => {
     const pendingBids = await require('../models/Bid').countDocuments({ boutique: boutique._id, status: 'pending' });
 
     // Calculate actual revenue for this boutique's items across all orders
+    // Dono conditions $and mein: pehle ek hi $or key thi, jo doosri se overwrite ho jati thi
+    // aur poore platform ke orders scan hote the. Ab sirf is boutique ke orders aate hain.
     const boutiqueOrders = await Order.find({
-      $or: [
-        { boutique: boutique._id },
-        { 'items.boutique': boutique._id }
-      ],
-      $or: [{ paymentStatus: 'paid' }, { status: 'delivered' }]
-    }).lean();
+      $and: [
+        {
+          $or: [
+            { boutique: boutique._id },
+            { 'items.boutique': boutique._id }
+          ]
+        },
+        { $or: [{ paymentStatus: 'paid' }, { status: 'delivered' }] }
+      ]
+    }, { items: 1, total: 1, itemsTotal: 1, boutique: 1 }).lean();
 
     let calculatedRevenue = 0;
     for (const ord of boutiqueOrders) {
@@ -115,8 +121,8 @@ const getBoutiquePayouts = async (req, res) => {
         { boutique: boutique._id },
         { 'items.boutique': boutique._id }
       ]
-    }).lean();
-    
+    }).select('items total itemsTotal boutique status paymentStatus').lean();
+
     let grossEarnings = 0;
     let inProgressGross = 0;
 

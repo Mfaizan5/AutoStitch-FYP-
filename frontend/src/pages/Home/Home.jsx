@@ -55,6 +55,19 @@ const TRENDING_PRODUCTS = [
 ];
 
 const TRENDING_TABS = ['NEW ARRIVALS', 'LUXURY PRET', 'LUXURY FORMALS', 'BRIDAL EDITS', 'UNSTITCHED', 'M.LUXE FABRICS', 'CHIPHON SERIES'];
+// Tab -> database category (null = sab products, newest pehle). Jin tabs ka data DB mein nahi, unki list khali dikhti hai.
+const TRENDING_TAB_CATEGORY = {
+  'NEW ARRIVALS': null,
+  'LUXURY PRET': 'Luxury Pret',
+  'LUXURY FORMALS': 'Luxury Formals',
+  'BRIDAL EDITS': 'Bridal',
+  'UNSTITCHED': 'Lawn',
+};
+// Hero tiles -> catalogue URL
+const EID_TILE_ROUTES = {
+  'New Arrivals': '/catalogue?sort=newest',
+  'Unstitched': '/catalogue?category=Lawn',
+};
 
 const OCCASIONS = [
   { id: 0, img: occ1, title: 'EID DINNER', label: "Eid Collection '26", desc: 'Celebrate Eid in effortless elegance. Timeless designs made for moments that matter.' },
@@ -85,13 +98,14 @@ const BOUTIQUES = [
 ];
 
 import { handleProtectedAction } from '../../utils/auth';
+import SaveImageButton from '../../components/SaveImageButton/SaveImageButton';
 
 export default function Home({ user }) {
   const navigate = useNavigate();
   const [currentSlide, setCurrentSlide] = useState(0);
   const [currentOccasion, setCurrentOccasion] = useState(0);
   const [activeTrendingTab, setActiveTrendingTab] = useState('NEW ARRIVALS');
-  const [catalogProducts, setCatalogProducts] = useState([]);
+  const [catalogProducts, setCatalogProducts] = useState(null); // null = API fail, curated fallback dikhao
   const [loadingProducts, setLoadingProducts] = useState(false);
   const trendingTrackRef = useRef(null);
   const socialTrackRef = useRef(null);
@@ -100,19 +114,20 @@ export default function Home({ user }) {
   useEffect(() => {
     const fetchLiveProducts = async () => {
       setLoadingProducts(true);
+      const category = TRENDING_TAB_CATEGORY[activeTrendingTab];
+      const categoryQuery = category ? `&category=${encodeURIComponent(category)}` : '';
       try {
-        const { data } = await axios.get(`${API_URL}/api/products?limit=12&sort=newest`);
-        if (data.products && data.products.length > 0) {
-          setCatalogProducts(data.products);
-        }
+        const { data } = await axios.get(`${API_URL}/api/products?limit=12&sort=newest${categoryQuery}`);
+        setCatalogProducts(data.products || []);
       } catch (err) {
         console.warn('Using curated trending fallback:', err.message);
+        setCatalogProducts(null);
       } finally {
         setLoadingProducts(false);
       }
     };
     fetchLiveProducts();
-  }, []);
+  }, [activeTrendingTab]);
 
   // Auto-loop for occasions
   useEffect(() => {
@@ -138,8 +153,9 @@ export default function Home({ user }) {
   };
 
   // Filter catalog products by active tab if matching category exists
-  const displayedTrending = catalogProducts.length > 0 
-    ? catalogProducts.map(p => ({
+  const displayedTrending = catalogProducts === null
+    ? TRENDING_PRODUCTS
+    : catalogProducts.map(p => ({
         id: p._id,
         _id: p._id,
         img: p.images?.[0] || 'https://picsum.photos/seed/d1/600/800',
@@ -147,8 +163,7 @@ export default function Home({ user }) {
         price: `PKR ${p.price?.toLocaleString()}`,
         badge: 'New',
         isReal: true
-      }))
-    : TRENDING_PRODUCTS;
+      }));
 
   return (
     <div className="home-page">
@@ -258,10 +273,10 @@ export default function Home({ user }) {
               <div
                 className="eid-card-premium"
                 key={idx}
-                onClick={() => navigate(`/catalogue?category=${encodeURIComponent(item.name)}`)}
+                onClick={() => navigate(EID_TILE_ROUTES[item.name] || `/catalogue?category=${encodeURIComponent(item.name)}`)}
                 style={{ cursor: 'pointer' }}
               >
-                <img src={item.img} alt={item.name} />
+                <img loading="lazy" decoding="async" src={item.img} alt={item.name} />
                 <div className="eid-label-wrap">
                   <span className="eid-label-text">{item.name}</span>
                   <ArrowRight className="eid-arrow" size={18} />
@@ -305,7 +320,7 @@ export default function Home({ user }) {
                     onClick={() => navigate(`/catalogue?category=${encodeURIComponent(occ.title)}`)}
                     style={{ cursor: 'pointer' }}
                   >
-                    <img src={occ.img} alt={occ.title} className="occasion-img" />
+                    <img loading="lazy" decoding="async" src={occ.img} alt={occ.title} className="occasion-img" />
                   </div>
                 ))}
               </div>
@@ -341,6 +356,9 @@ export default function Home({ user }) {
         </div>
 
         <div className="trending-slider-container">
+          {!loadingProducts && catalogProducts?.length === 0 && (
+            <p style={{ textAlign: 'center', color: '#888', padding: '2rem 0' }}>Is collection mein abhi koi piece nahi.</p>
+          )}
           <div className="trending-track" ref={trendingTrackRef}>
             {displayedTrending.map(product => (
               <div
@@ -356,7 +374,8 @@ export default function Home({ user }) {
                 style={{ cursor: 'pointer' }}
               >
                 <div className="trending-img-box">
-                  <img src={product.img} alt={product.title} />
+                  <img loading="lazy" decoding="async" src={product.img} alt={product.title} />
+                  <SaveImageButton url={product.img} name={product.title} />
                   <div className="trending-hover-details">
                     <div className="hover-action-bar">
                       <div className="view-details-txt">View Details <ArrowRight size={16} /></div>
@@ -419,7 +438,7 @@ export default function Home({ user }) {
                 <div key={idx} className="social-card">
                   <div className="social-card-header">
                     <div className="social-user-thumb">
-                      <img src={`https://picsum.photos/seed/user${idx}/50/50`} alt={item.user} />
+                      <img loading="lazy" decoding="async" src={`https://picsum.photos/seed/user${idx}/50/50`} alt={item.user} />
                     </div>
                     <div className="social-user-info">
                       <span className="social-username">{item.user}</span>
@@ -427,7 +446,7 @@ export default function Home({ user }) {
                     </div>
                   </div>
                   <div className="social-card-img" onClick={() => navigate(`/catalogue?category=${encodeURIComponent(item.cat)}`)} style={{ cursor: 'pointer' }}>
-                    <img src={item.img} alt={`Worn by ${item.user}`} />
+                    <img loading="lazy" decoding="async" src={item.img} alt={`Worn by ${item.user}`} />
                   </div>
                   <div className="social-card-footer">
                     <div className="social-icons-left">

@@ -9,6 +9,10 @@ import {
 import API_URL from '../../config/api';
 import './Bids.css';
 import { EDITORIAL_PRODUCTS } from '../../data/mockData';
+import { validateDummyCard, updateDummyCardField } from '../../utils/dummyCard';
+
+const EMPTY_BID_CARD = { name: '', number: '', expiry: '', cvc: '' };
+const BID_CARD_INPUT_STYLE = { width: '100%', boxSizing: 'border-box', padding: '12px', border: '1px solid #ddd', fontSize: '14px', borderRadius: '4px' };
 
 const getFallbackImage = (id) => {
   if (!id) return '';
@@ -30,6 +34,9 @@ export default function Bids() {
   const [paymentModalBidId, setPaymentModalBidId] = useState(null);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('cod');
   const [verifyingPayment, setVerifyingPayment] = useState(false);
+  const [paymentModalError, setPaymentModalError] = useState(null);
+  const [acceptingBid, setAcceptingBid] = useState(false);
+  const [bidCard, setBidCard] = useState(EMPTY_BID_CARD);
 
   useEffect(() => {
     fetchMyRequests();
@@ -92,22 +99,48 @@ export default function Bids() {
     fetchBids(req._id);
   };
 
+  // Null return = success; otherwise the error message shown inside the payment modal
   const handleAcceptBid = async (bidId, paymentMethod = 'cod') => {
     try {
       const res = await axios.patch(`${API_URL}/api/bids/requests/${selectedRequest._id}/accept/${bidId}`, { paymentMethod }, { withCredentials: true });
-      if (res.data.success) {
-        if (res.data.data?.stripeSessionUrl) {
-          window.location.href = res.data.data.stripeSessionUrl;
-        } else {
-          fetchMyRequests(); // Refresh data in sidebar
-          fetchBids(selectedRequest._id); // Refresh bids list to show only the accepted bid
-          setSelectedRequest(prev => ({ ...prev, status: 'bid_accepted', acceptedBid: bidId }));
-          alert('Garment proposal accepted successfully! Cash on Delivery order registered.');
-        }
-      }
+      if (!res.data.success) return res.data.message || 'Bid accept nahi ho saki.';
+      fetchMyRequests(); // Refresh data in sidebar
+      fetchBids(selectedRequest._id); // Refresh bids list to show only the accepted bid
+      setSelectedRequest(prev => ({ ...prev, status: 'bid_accepted', acceptedBid: bidId }));
+      return null;
     } catch (error) {
-      alert('Failed to accept bid: ' + (error.response?.data?.message || error.message));
+      return error.response?.data?.message || error.message;
     }
+  };
+
+  const closePaymentModal = () => {
+    setShowPaymentModal(false);
+    setPaymentModalError(null);
+  };
+
+  const handleConfirmPayment = async () => {
+    setPaymentModalError(null);
+    if (selectedPaymentMethod === 'card') {
+      const cardProblem = validateDummyCard(bidCard);
+      if (cardProblem) {
+        setPaymentModalError(cardProblem);
+        return;
+      }
+    }
+
+    setAcceptingBid(true);
+    const error = await handleAcceptBid(paymentModalBidId, selectedPaymentMethod);
+    setAcceptingBid(false);
+
+    if (error) {
+      setPaymentModalError(error);
+      return;
+    }
+    setShowPaymentModal(false);
+    setBidCard(EMPTY_BID_CARD);
+    alert(selectedPaymentMethod === 'card'
+      ? 'Payment ho gayi! Aapka customization order confirm ho gaya.'
+      : 'Garment proposal accepted successfully! Cash on Delivery order registered.');
   };
 
   const handleDeleteRequest = async (requestId) => {
@@ -169,7 +202,7 @@ export default function Bids() {
                       onClick={() => handleSelectRequest(req)}
                     >
                       <div className="reg-img-wrap">
-                        <img 
+                        <img loading="lazy" decoding="async" 
                           src={req.product?.images?.[0] || req.referenceImages?.[0] || getFallbackImage(req._id)} 
                           alt="" 
                           onError={(e) => { e.target.src = getFallbackImage(req._id); }}
@@ -196,7 +229,7 @@ export default function Bids() {
                   <div className="workspace-hero-premium glass-card">
                     <div className="hero-product-display">
                       <div className="hero-img-container">
-                        <img 
+                        <img loading="lazy" decoding="async" 
                           src={selectedRequest.product?.images?.[0] || selectedRequest.referenceImages?.[0] || getFallbackImage(selectedRequest._id)} 
                           alt="" 
                           onError={(e) => { e.target.src = getFallbackImage(selectedRequest._id); }}
@@ -367,7 +400,7 @@ export default function Bids() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '15px', marginBottom: '2.5rem' }}>
               {[
                 { value: 'cod', title: 'Cash on Delivery', desc: 'Settle amount when customization is delivered.' },
-                { value: 'card', title: 'Credit / Debit Card (Stripe)', desc: 'Pay securely via Stripe now to initiate work.' }
+                { value: 'card', title: 'Credit / Debit Card (Stripe)', desc: 'Pay securely now to initiate work.' }
               ].map(opt => (
                 <div
                   key={opt.value}
@@ -394,23 +427,64 @@ export default function Bids() {
               ))}
             </div>
             
+            {selectedPaymentMethod === 'card' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '2rem' }}>
+                <input
+                  placeholder="Cardholder name"
+                  autoComplete="cc-name"
+                  value={bidCard.name}
+                  onChange={(e) => setBidCard(prev => updateDummyCardField(prev, 'name', e.target.value))}
+                  style={BID_CARD_INPUT_STYLE}
+                />
+                <input
+                  placeholder="Card number (1234 5678 9012 3456)"
+                  inputMode="numeric"
+                  autoComplete="cc-number"
+                  value={bidCard.number}
+                  onChange={(e) => setBidCard(prev => updateDummyCardField(prev, 'number', e.target.value))}
+                  style={BID_CARD_INPUT_STYLE}
+                />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <input
+                    placeholder="MM/YY"
+                    inputMode="numeric"
+                    autoComplete="cc-exp"
+                    value={bidCard.expiry}
+                    onChange={(e) => setBidCard(prev => updateDummyCardField(prev, 'expiry', e.target.value))}
+                    style={BID_CARD_INPUT_STYLE}
+                  />
+                  <input
+                    placeholder="CVC"
+                    inputMode="numeric"
+                    autoComplete="cc-csc"
+                    value={bidCard.cvc}
+                    onChange={(e) => setBidCard(prev => updateDummyCardField(prev, 'cvc', e.target.value))}
+                    style={BID_CARD_INPUT_STYLE}
+                  />
+                </div>
+                <p style={{ fontSize: '0.7rem', color: '#888', margin: 0 }}>Ye demo payment form hai. Card ki details kahin save ya bheji nahi jati.</p>
+              </div>
+            )}
+
+            {paymentModalError && (
+              <p style={{ color: '#b00020', fontSize: '0.85rem', marginBottom: '1.5rem' }}>{paymentModalError}</p>
+            )}
+
             <div style={{ display: 'flex', gap: '15px' }}>
               <button
                 className="btn-message-minimal"
-                onClick={() => setShowPaymentModal(false)}
+                onClick={closePaymentModal}
                 style={{ height: '48px' }}
               >
                 CANCEL
               </button>
               <button
                 className="btn-accept-premium"
-                onClick={() => {
-                  setShowPaymentModal(false);
-                  handleAcceptBid(paymentModalBidId, selectedPaymentMethod);
-                }}
+                onClick={handleConfirmPayment}
+                disabled={acceptingBid}
                 style={{ height: '48px', flex: 1 }}
               >
-                CONFIRM & ACCEPT
+                {acceptingBid ? 'PROCESSING...' : 'CONFIRM & ACCEPT'}
               </button>
             </div>
           </div>

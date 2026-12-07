@@ -8,7 +8,7 @@ const VirtualTryOnProvider = require('./VirtualTryOnProvider');
 
 class GeminiImageEditProvider extends VirtualTryOnProvider {
   constructor(apiKey = process.env.GEMINI_API_KEY) {
-    super('gemini-fitting', 'gemini-2.0-flash-exp', '1.0.0');
+    super('gemini-fitting', 'gemini-2.5-flash-image', '1.0.0');
     this.apiKey = apiKey || null;
   }
 
@@ -32,7 +32,7 @@ class GeminiImageEditProvider extends VirtualTryOnProvider {
     const { personBuffer, garmentBuffer, category = 'tops', garmentName = 'Garment' } = input;
 
     // Use Gemini multimodal generation with image inlining
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-exp' });
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash-image' });
 
     const prompt = `Task: High-Fidelity Virtual Try-On synthesis.
 Input 1: A customer photograph.

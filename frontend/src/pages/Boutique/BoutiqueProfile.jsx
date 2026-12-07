@@ -47,7 +47,7 @@ const EditorialProductCard = ({ product, toggleWishlist, isInWishlist }) => {
     <div className="editorial-product-card">
       <div className="ep-image-wrap">
         <Link to={`/products/${product._id}`}>
-          <img src={product.images[currentImageIndex] || product.images[0]} alt={product.name} className="ep-image" />
+          <img loading="lazy" decoding="async" src={product.images[currentImageIndex] || product.images[0]} alt={product.name} className="ep-image" />
         </Link>
 
         {product.images?.length > 1 && (
@@ -102,6 +102,7 @@ const EditorialProductCard = ({ product, toggleWishlist, isInWishlist }) => {
           >
             <Sparkles size={12} /> Virtual Try-On
           </Link>
+          {/* DISABLED: Customize button (purana /customize flow)
           <Link
             to={`/customize?id=${product._id}&name=${encodeURIComponent(product.name)}&image=${encodeURIComponent(product.images[0])}`}
             className="btn-black"
@@ -121,6 +122,7 @@ const EditorialProductCard = ({ product, toggleWishlist, isInWishlist }) => {
           >
             <Scissors size={12} /> Customize
           </Link>
+          */}
         </div>
       </div>
     </div>
@@ -198,7 +200,7 @@ export default function BoutiqueProfile() {
 
       {/* Brand Catalog Footer Banner */}
       <section className="brand-catalog-footer-section">
-        <img src={brandCatalogFooter} alt="Brand Catalog" className="brand-catalog-footer-img" />
+        <img loading="lazy" decoding="async" src={brandCatalogFooter} alt="Brand Catalog" className="brand-catalog-footer-img" />
       </section>
 
       {/* Mini Floating Actions */}

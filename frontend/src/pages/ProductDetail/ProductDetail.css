@@ -739,9 +739,9 @@
 }
 
 .vto-primary-btn:disabled {
-  background: #f0f0f0;
-  color: #999999;
-  border: 1px solid #e0e0e0;
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid #000000;
   cursor: not-allowed;
 }
 

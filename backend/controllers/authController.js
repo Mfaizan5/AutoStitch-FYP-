@@ -7,6 +7,7 @@ const Boutique = require('../models/Boutique');
 const { z } = require('zod');
 const sendEmail = require('../utils/sendEmail');
 const { getWelcomeTemplate, getPasswordResetOtpTemplate } = require('../utils/emailTemplates');
+const { verifyTurnstileToken } = require('../utils/turnstile');
 // ===== Zod Validation Schemas =====
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.(com|org|net|edu|gov|mil|co|info|io|pk|uk|us|ca|au)$/i;
 
@@ -155,26 +156,19 @@ const login = async (req, res) => {
     }
     const { email, password, portal, captchaToken } = req.body;
 
-    // Verify reCAPTCHA if configured
-    if (process.env.RECAPTCHA_SECRET_KEY) {
+    // Verify Cloudflare Turnstile when a secret key is configured (before any credential check)
+    if (process.env.TURNSTILE_SECRET_KEY) {
       if (!captchaToken) {
-        return res.status(400).json({ success: false, message: 'Please complete the reCAPTCHA verification' });
+        return res.status(400).json({ success: false, message: 'Please complete the captcha verification' });
       }
       try {
-        const verificationUrl = `https://www.google.com/recaptcha/api/siteverify?secret=${process.env.RECAPTCHA_SECRET_KEY}&response=${captchaToken}`;
-        const verifyRes = await fetch(verificationUrl, { method: 'POST' });
-        const verifyData = await verifyRes.json();
-
-        if (!verifyData.success) {
-          const errorCodes = verifyData['error-codes'] || [];
-          const isHostnameMismatch = errorCodes.includes('hostname-mismatch');
-          if (!isHostnameMismatch) {
-            return res.status(400).json({ success: false, message: 'reCAPTCHA verification failed. Please try again.' });
-          }
+        const passed = await verifyTurnstileToken(captchaToken, req.ip);
+        if (!passed) {
+          return res.status(400).json({ success: false, message: 'Captcha verification failed. Please try again.' });
         }
       } catch (captchaErr) {
-        console.error('[reCAPTCHA Login Notice]:', captchaErr.message);
-        return res.status(500).json({ success: false, message: 'Unable to verify reCAPTCHA. Please try again.' });
+        console.error('[Turnstile Login Notice]:', captchaErr.message);
+        return res.status(503).json({ success: false, message: 'Unable to verify captcha. Please try again.' });
       }
     }
 

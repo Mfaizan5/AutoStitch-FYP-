@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import API_URL from '../../config/api';
-import ReCAPTCHA from 'react-google-recaptcha';
+import TurnstileWidget from '../../components/TurnstileWidget/TurnstileWidget';
 import axios from 'axios';
 import './Auth.css';
 
@@ -12,6 +12,7 @@ export default function AdminLogin({ onLogin }) {
   const [error, setError] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [captchaToken, setCaptchaToken] = useState(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
   const navigate = useNavigate();
 
   useEffect(() => { document.title = 'Admin Portal — Auto Stitch'; }, []);
@@ -32,8 +33,8 @@ export default function AdminLogin({ onLogin }) {
       setError('Please enter a valid email domain (e.g., .com, .net)');
       return;
     }
-    if (import.meta.env.VITE_RECAPTCHA_SITE_KEY && !captchaToken) {
-      setError('Please complete the reCAPTCHA verification.');
+    if (import.meta.env.VITE_TURNSTILE_SITE_KEY && !captchaToken) {
+      setError('Please complete the captcha verification.');
       return;
     }
     setLoading(true);
@@ -58,6 +59,8 @@ export default function AdminLogin({ onLogin }) {
       navigate('/admin');
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Login failed. Please try again.');
+      setCaptchaToken(null);
+      setCaptchaKey((k) => k + 1);
     } finally {
       setLoading(false);
     }
@@ -122,12 +125,12 @@ export default function AdminLogin({ onLogin }) {
               <Link to="/forgot-password?portal=admin" className="forgot-pass-link">Forgot Password?</Link>
             </div>
 
-            {import.meta.env.VITE_RECAPTCHA_SITE_KEY && (
+            {import.meta.env.VITE_TURNSTILE_SITE_KEY && (
               <div className="form-group-v2" style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
-                <ReCAPTCHA
-                  sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}
-                  onChange={(token) => setCaptchaToken(token)}
-                  onExpired={() => setCaptchaToken(null)}
+                <TurnstileWidget
+                  key={captchaKey}
+                  onVerify={(token) => setCaptchaToken(token)}
+                  onExpire={() => setCaptchaToken(null)}
                 />
               </div>
             )}

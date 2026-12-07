@@ -6,7 +6,6 @@ const DEFAULT_STORES = [
     name: 'Auto Stitch Experience Center',
     city: 'Faisalabad',
     address: 'FAST-NU, FAST Square, 9 Km from Faisalabad Motorway Interchange towards Chiniot',
-    phone: '+92 325 2204959',
     hours: 'Mon - Sat: 09 AM - 06 PM',
     latitude: 31.481525,
     longitude: 73.018659,

@@ -749,8 +749,8 @@
 }
 
 .btn-black:disabled {
-  background: #e2e8f0 !important;
-  color: #94a3b8 !important;
+  background: #000 !important;
+  color: #fff !important;
   cursor: not-allowed !important;
   border: none !important;
 }

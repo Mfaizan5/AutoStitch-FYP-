@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, Star, ShoppingCart, Sparkles, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
+import SaveImageButton from '../SaveImageButton/SaveImageButton';
 import './ProductCard.css';
 
 export default function ProductCard({ product, onAddToCart, onWishlist, isWishlisted }) {
@@ -87,6 +88,9 @@ export default function ProductCard({ product, onAddToCart, onWishlist, isWishli
         >
           <Heart size={16} fill={wishActive ? 'currentColor' : 'none'} />
         </button>
+
+        {/* Save image to device */}
+        <SaveImageButton url={product.images?.[currentImageIndex]} name={product.name} />
 
         {/* Badges */}
         <div className="product-badges">

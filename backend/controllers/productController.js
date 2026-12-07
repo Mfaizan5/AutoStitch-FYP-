@@ -145,7 +145,7 @@ const createProduct = async (req, res) => {
     }
 
     const { generateProductEmbedding } = require('../utils/embeddingService');
-    const embedding = generateProductEmbedding(parsed.data);
+    const embedding = await generateProductEmbedding(parsed.data);
 
     const product = await Product.create({
       ...parsed.data,
@@ -179,7 +179,7 @@ const updateProduct = async (req, res) => {
 
     const { generateProductEmbedding } = require('../utils/embeddingService');
     const mergedData = { ...product.toObject(), ...parsed.data };
-    const embedding = generateProductEmbedding(mergedData);
+    const embedding = await generateProductEmbedding(mergedData);
 
     // If edited by a boutique owner, re-queue product for admin moderation to prevent bypassing review
     const statusUpdate = req.user.role === 'admin' ? (parsed.data.status || product.status) : 'pending';
@@ -312,9 +312,11 @@ const getMyProducts = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Boutique not found' });
     }
 
-    const products = await Product.find({ boutique: boutique._id })
-      .sort('-createdAt')
-      .lean();
+    // Optional ?limit= (dashboard ke liye). Bina limit ke purana behavior.
+    const limit = parseInt(req.query.limit, 10);
+    let query = Product.find({ boutique: boutique._id }).sort('-createdAt');
+    if (limit > 0) query = query.limit(Math.min(limit, 100));
+    const products = await query.lean();
 
     res.json({ success: true, products });
   } catch (error) {

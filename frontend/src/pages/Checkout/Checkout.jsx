@@ -4,7 +4,10 @@ import { ArrowLeft, CreditCard, Truck, ShieldCheck, Lock, ArrowRight, CheckCircl
 import { useCart } from '../../context/CartContext';
 import API_URL from '../../config/api';
 import axios from 'axios';
+import { validateDummyCard, updateDummyCardField } from '../../utils/dummyCard';
 import './Checkout.css';
+
+const EMPTY_CARD = { name: '', number: '', expiry: '', cvc: '' };
 
 export default function Checkout() {
   const { cartItems, getCartTotal, clearCart } = useCart();
@@ -12,6 +15,8 @@ export default function Checkout() {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', phone: '', street: '', city: '', province: '', postalCode: '', paymentMethod: 'cod', notes: '' });
+  const [card, setCard] = useState(EMPTY_CARD);
+  const [cardError, setCardError] = useState(null);
   const [placedOrderId, setPlacedOrderId] = useState(null);
   const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [paymentError, setPaymentError] = useState(null);
@@ -119,7 +124,23 @@ export default function Checkout() {
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
+  const handleCardChange = (e) => {
+    setCardError(null);
+    setCard(prev => updateDummyCardField(prev, e.target.name, e.target.value));
+  };
+
   const handlePlaceOrder = async () => {
+    setPaymentError(null);
+    setCardError(null);
+
+    if (form.paymentMethod === 'card') {
+      const cardProblem = validateDummyCard(card);
+      if (cardProblem) {
+        setCardError(cardProblem);
+        return;
+      }
+    }
+
     setLoading(true);
     try {
       const orderData = {
@@ -149,7 +170,7 @@ export default function Checkout() {
         notes: form.notes,
       };
 
-      const res = await axios.post(`${API_URL}/api/orders`, 
+      const res = await axios.post(`${API_URL}/api/orders`,
         orderData,
         { withCredentials: true }
       );
@@ -164,6 +185,7 @@ export default function Checkout() {
       sessionStorage.removeItem('appliedCoupon');
 
       if (data.stripeSessionUrl) {
+        // Installment (BNPL) orders Stripe Checkout par redirect hote hain
         window.location.href = data.stripeSessionUrl;
       } else {
         setPlacedOrderId(data.order._id);
@@ -172,7 +194,7 @@ export default function Checkout() {
       }
     } catch (err) {
       console.error('Checkout error:', err);
-      alert(err.response?.data?.message || 'A network error occurred. Please try again.');
+      setPaymentError(err.response?.data?.message || 'A network error occurred. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -200,7 +222,7 @@ export default function Checkout() {
         <div className="checkout-header">
           <h1 className="checkout-title-serif">Payment & <span className="text-gradient">Logistics</span></h1>
           <p className="checkout-subtitle">
-            Secure your selections with our seamless procurement process. Your measurements 
+            Secure your selections with our seamless procurement process. Your measurements
             and preferences will be shared with the designer to ensure a perfect fit.
           </p>
         </div>
@@ -262,11 +284,11 @@ export default function Checkout() {
                 <div className="payment-grid-editorial">
                   {[
                     { value: 'cod', label: 'Cash on Delivery', desc: 'Secure settlement upon arrival' },
-                    { value: 'card', label: 'Credit / Debit Card', desc: 'Secure payment via Stripe' },
+                    { value: 'card', label: 'Credit / Debit Card', desc: 'Enter card details at checkout' },
                     { value: 'stripe_installment', label: 'Buy Now Pay Later', desc: 'Pay in 4 interest-free installments' }
                   ].map(opt => (
-                    <div 
-                      key={opt.value} 
+                    <div
+                      key={opt.value}
                       className={`payment-card-premium ${form.paymentMethod === opt.value ? 'active' : ''}`}
                       onClick={() => setForm({...form, paymentMethod: opt.value})}
                     >
@@ -275,6 +297,27 @@ export default function Checkout() {
                     </div>
                   ))}
                 </div>
+
+                {form.paymentMethod === 'cod' && (
+                  <div className="ck-cod-details" style={{ marginTop: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    <h4 className="ck-section-label" style={{ fontSize: '0.95rem', margin: 0 }}>Cash on Delivery: Delivery Details</h4>
+                    <div className="ck-input-group">
+                      <label className="ck-input-label">Phone Number *</label>
+                      <input name="phone" value={form.phone} onChange={handleChange} className="ck-input-field" placeholder="+92 XXX XXXXXXX" required />
+                    </div>
+                    <div className="ck-input-group">
+                      <label className="ck-input-label">Delivery Address *</label>
+                      <input name="street" value={form.street} onChange={handleChange} className="ck-input-field" placeholder="House #, Street, Area" required />
+                    </div>
+                    <div className="ck-input-group">
+                      <label className="ck-input-label">City *</label>
+                      <input name="city" value={form.city} onChange={handleChange} className="ck-input-field" required />
+                    </div>
+                    {(!form.phone || !form.street || !form.city) && (
+                      <p style={{ color: '#b00020', fontSize: '0.85rem', margin: 0 }}>COD ke liye phone number aur delivery address zaroori hai.</p>
+                    )}
+                  </div>
+                )}
               </div>
 
               <button className="btn-checkout-premium" onClick={() => setStep(2)} disabled={!form.name || !form.phone || !form.street || !form.city}>
@@ -287,7 +330,7 @@ export default function Checkout() {
               <div className="summary-items-list">
                 {cartItems.map(item => (
                   <div key={`${item._id}-${item.size}`} className="summary-item-v2">
-                    <img src={item.images?.[0]} alt={item.name} />
+                    <img loading="lazy" decoding="async" src={item.images?.[0]} alt={item.name} />
                     <div className="summary-item-info">
                       <p className="summary-item-name">{item.name}</p>
                       <p className="summary-item-meta">Size: {item.size || 'STD'} · Qty: {item.quantity}</p>
@@ -309,16 +352,16 @@ export default function Checkout() {
 
               {!appliedCoupon && (
                 <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
-                  <input 
-                    type="text" 
-                    placeholder="Promo Code" 
-                    value={checkoutPromo} 
+                  <input
+                    type="text"
+                    placeholder="Promo Code"
+                    value={checkoutPromo}
                     onChange={(e) => setCheckoutPromo(e.target.value.toUpperCase())}
                     style={{ flex: 1, padding: '8px 12px', border: '1px solid #ddd', borderRadius: '4px', fontSize: '12px' }}
                   />
-                  <button 
-                    type="button" 
-                    onClick={handleApplyCheckoutCoupon} 
+                  <button
+                    type="button"
+                    onClick={handleApplyCheckoutCoupon}
                     disabled={validatingPromo}
                     style={{ background: '#1a1a2e', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: '4px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
                   >
@@ -326,7 +369,7 @@ export default function Checkout() {
                   </button>
                 </div>
               )}
-              
+
               <div style={{ marginTop: '2rem', display: 'flex', gap: '15px', color: '#999', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}><Lock size={12} /> Encrypted</span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}><Truck size={12} /> Global Shipping</span>
@@ -339,6 +382,36 @@ export default function Checkout() {
           <div className="checkout-grid-editorial" style={{ gridTemplateColumns: '1fr' }}>
             <div className="checkout-main-flow glass-card" style={{ padding: '4rem', maxWidth: '800px', margin: '0 auto' }}>
               <h3 className="checkout-title-serif" style={{ fontSize: '2rem', textAlign: 'left' }}>Final Review</h3>
+              {form.paymentMethod === 'card' && (
+                <div className="ck-card-form" style={{ marginTop: '2.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                  <h4 className="ck-section-label" style={{ fontSize: '0.95rem', margin: 0 }}>Card Details</h4>
+                  <div className="ck-input-group">
+                    <label className="ck-input-label">Cardholder Name</label>
+                    <input name="name" value={card.name} onChange={handleCardChange} className="ck-input-field" placeholder="Name on card" autoComplete="cc-name" />
+                  </div>
+                  <div className="ck-input-group">
+                    <label className="ck-input-label">Card Number</label>
+                    <input name="number" value={card.number} onChange={handleCardChange} className="ck-input-field" placeholder="1234 5678 9012 3456" inputMode="numeric" autoComplete="cc-number" />
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
+                    <div className="ck-input-group">
+                      <label className="ck-input-label">Expiry (MM/YY)</label>
+                      <input name="expiry" value={card.expiry} onChange={handleCardChange} className="ck-input-field" placeholder="MM/YY" inputMode="numeric" autoComplete="cc-exp" />
+                    </div>
+                    <div className="ck-input-group">
+                      <label className="ck-input-label">CVC</label>
+                      <input name="cvc" value={card.cvc} onChange={handleCardChange} className="ck-input-field" placeholder="123" inputMode="numeric" autoComplete="cc-csc" />
+                    </div>
+                  </div>
+                  {cardError && (
+                    <p style={{ color: '#b00020', fontSize: '0.85rem', margin: 0 }}>{cardError}</p>
+                  )}
+                  <p style={{ color: '#666', fontSize: '0.8rem', margin: 0 }}>Ye demo payment form hai. Card ki details kahin save ya bheji nahi jati.</p>
+                </div>
+              )}
+              {paymentError && (
+                <p style={{ color: '#b00020', marginTop: '1.5rem' }}>{paymentError}</p>
+              )}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4rem', marginTop: '3rem' }}>
                 <div className="review-block">
                   <h4 className="ck-input-label">Shipment Recipient</h4>
@@ -349,7 +422,7 @@ export default function Checkout() {
                 <div className="review-block">
                   <h4 className="ck-input-label">Payment Architecture</h4>
                   <p style={{ fontWeight: '600' }}>
-                    {form.paymentMethod === 'cod' ? 'Cash on Delivery' : form.paymentMethod === 'stripe_installment' ? 'Buy Now Pay Later (Installments)' : 'Credit / Debit Card (Stripe)'}
+                    {form.paymentMethod === 'cod' ? 'Cash on Delivery' : form.paymentMethod === 'stripe_installment' ? 'Buy Now Pay Later (Installments)' : 'Credit / Debit Card'}
                   </p>
                   <p style={{ color: '#666', fontSize: '0.9rem', marginTop: '8px' }}>Amount to be settled: <strong>PKR {total.toLocaleString()}</strong></p>
                 </div>
@@ -357,7 +430,7 @@ export default function Checkout() {
               <div style={{ marginTop: '4rem', display: 'flex', gap: '1.5rem' }}>
                 <button className="btn-checkout-premium" style={{ background: '#f8f8f8', color: '#000', width: 'auto' }} onClick={() => setStep(1)}>Modify Details</button>
                 <button className="btn-checkout-premium" style={{ flex: 1 }} onClick={handlePlaceOrder} disabled={loading}>
-                  {loading ? 'Authenticating...' : 'Confirm Transaction'}
+                  {loading ? 'Processing...' : 'Confirm and accept'}
                 </button>
               </div>
             </div>
@@ -396,7 +469,7 @@ export default function Checkout() {
                   </div>
                   <h2 className="result-title">Your Order Is <span className="text-gradient">Confirmed</span></h2>
                   <p className="checkout-subtitle" style={{ marginTop: '1.5rem' }}>
-                    We've received your procurement request. Our artisans are now coordinating 
+                    We've received your procurement request. Our artisans are now coordinating
                     with the boutique to prepare your editorial selections.
                   </p>
                 </div>
@@ -405,7 +478,7 @@ export default function Checkout() {
                   <div className="order-ref-premium" style={{ margin: '0', border: 'none', background: 'rgba(0,0,0,0.03)', borderRadius: '12px' }}>
                     REFERENCE ID: <span style={{ fontWeight: '800' }}>#AS-{placedOrderId ? placedOrderId.toString().slice(-6).toUpperCase() : 'PENDING'}</span>
                   </div>
-                  
+
                   <div style={{ textAlign: 'center' }}>
                     <p style={{ fontSize: '0.85rem', color: '#666', marginBottom: '1rem' }}>Next Steps:</p>
                     <div style={{ display: 'flex', gap: '2rem', justifyContent: 'center' }}>
@@ -422,16 +495,16 @@ export default function Checkout() {
                 </div>
 
                 <div className="result-actions" style={{ display: 'flex', flexDirection: 'column', gap: '15px', width: '100%', maxWidth: '400px', margin: '3rem auto 0 auto', position: 'relative', zIndex: '9999' }}>
-                  <Link 
+                  <Link
                     to="/orders"
-                    className="btn-black" 
+                    className="btn-black"
                     style={{ height: '60px', fontSize: '0.9rem', letterSpacing: '0.1em', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', cursor: 'pointer', pointerEvents: 'auto' }}
                   >
                     VIEW MY ORDERS
                   </Link>
-                  <button 
+                  <button
                     onClick={() => window.location.href = '/boutiques'}
-                    className="btn btn-outline" 
+                    className="btn btn-outline"
                     style={{ borderRadius: '30px', height: '50px', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', cursor: 'pointer', pointerEvents: 'auto', width: '100%', background: 'transparent', border: '1px solid #ddd' }}
                   >
                     Continue Shopping

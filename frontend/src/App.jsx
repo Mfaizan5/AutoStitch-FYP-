@@ -17,8 +17,6 @@ import AdminLogin from './pages/Auth/AdminLogin';
 import BoutiqueLogin from './pages/Auth/BoutiqueLogin';
 import ForgotPassword from './pages/Auth/ForgotPassword';
 import ProductDetail from './pages/ProductDetail/ProductDetail';
-import CustomerDashboard from './pages/Dashboard/CustomerDashboard';
-import BoutiqueDashboard from './pages/Dashboard/BoutiqueDashboard';
 import BoutiqueDirectory from './pages/Boutique/BoutiqueDirectory';
 import BoutiqueProfile from './pages/Boutique/BoutiqueProfile';
 import SizeGuide from './pages/Info/SizeGuide';
@@ -44,7 +42,11 @@ import Bids from './pages/Bids/Bids';
 
 // Lazy Loaded Heavy Modules (Code-Split)
 const VirtualTryOn = lazy(() => import('./pages/VirtualTryOn/VirtualTryOn'));
+// /customize page ab sirf bidding flow ke liye (AutoStitch se CONTINUE FOR BIDDING). Navbar/footer se link nahi hai.
+const CustomerDashboard = lazy(() => import('./pages/Dashboard/CustomerDashboard'));
+const BoutiqueDashboard = lazy(() => import('./pages/Dashboard/BoutiqueDashboard'));
 const Customize = lazy(() => import('./pages/Customize/Customize'));
+const AutoStitchCustomize = lazy(() => import('./pages/AutoStitchCustomize/AutoStitchCustomize'));
 const Chat = lazy(() => import('./pages/Chat/Chat'));
 const Recommendations = lazy(() => import('./pages/Recommendations/Recommendations'));
 const BoutiqueBids = lazy(() => import('./pages/Boutique/BoutiqueBids'));
@@ -151,7 +153,9 @@ export default function App() {
                 <Route path="/careers" element={<Careers />} />
                 <Route path="/contact" element={<Contact />} />
                 <Route path="/size-guide" element={<SizeGuide />} />
+                {/* /customize: bidding flow (AutoStitch -> CONTINUE FOR BIDDING) */}
                 <Route path="/customize" element={<ProtectedRoute user={user}><Customize /></ProtectedRoute>} />
+                <Route path="/autostitch" element={<AutoStitchCustomize />} />
                 <Route path="/chat" element={<ProtectedRoute user={user}><Chat /></ProtectedRoute>} />
 
                 {/* Info Pages */}

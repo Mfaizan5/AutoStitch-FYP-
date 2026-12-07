@@ -33,9 +33,13 @@ const getAdminStats = async (req, res) => {
     });
 
     // Revenue from completed or in-progress orders
-    const orders = await Order.find({ status: { $nin: ['Cancelled', 'Refunded', 'cancelled', 'refunded'] } }).lean();
-    const totalRevenue = orders.reduce((acc, order) => acc + (order.total || 0), 0);
-    const totalOrdersCount = orders.length;
+    // Database mein hi sum aur count, saare orders memory mein load nahi hote
+    const [orderTotals] = await Order.aggregate([
+      { $match: { status: { $nin: ['Cancelled', 'Refunded', 'cancelled', 'refunded'] } } },
+      { $group: { _id: null, totalRevenue: { $sum: { $ifNull: ['$total', 0] } }, count: { $sum: 1 } } }
+    ]);
+    const totalRevenue = orderTotals?.totalRevenue || 0;
+    const totalOrdersCount = orderTotals?.count || 0;
     const avgOrderValue = totalOrdersCount > 0 ? Math.round(totalRevenue / totalOrdersCount) : 0;
     const platformCommission = Math.round(totalRevenue * 0.10);
 
@@ -304,17 +308,27 @@ const getAllBoutiquesAdmin = async (req, res) => {
       .sort({ name: 1 })
       .lean();
 
-    const boutiquesWithCount = await Promise.all(
-      boutiques.map(async (b) => {
-        const productCount = await Product.countDocuments({ boutique: b._id });
-        const pendingCount = await Product.countDocuments({ boutique: b._id, status: 'pending' });
-        return {
-          ...b,
-          productCount,
-          pendingCount
-        };
-      })
-    );
+    // Ek hi aggregation se sab boutiques ke product counts (pehle boutique ke hisaab se 2 queries chalti thi)
+    const countRows = await Product.aggregate([
+      { $match: { boutique: { $ne: null } } },
+      {
+        $group: {
+          _id: '$boutique',
+          productCount: { $sum: 1 },
+          pendingCount: { $sum: { $cond: [{ $eq: ['$status', 'pending'] }, 1, 0] } }
+        }
+      }
+    ]);
+    const countsByBoutique = new Map(countRows.map(r => [String(r._id), r]));
+
+    const boutiquesWithCount = boutiques.map(b => {
+      const counts = countsByBoutique.get(String(b._id));
+      return {
+        ...b,
+        productCount: counts?.productCount || 0,
+        pendingCount: counts?.pendingCount || 0
+      };
+    });
 
     res.json({ success: true, count: boutiquesWithCount.length, boutiques: boutiquesWithCount });
   } catch (error) {

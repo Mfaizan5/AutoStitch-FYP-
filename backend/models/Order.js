@@ -79,6 +79,7 @@ orderSchema.pre('save', function () {
 
 orderSchema.index({ customer: 1, createdAt: -1 });
 orderSchema.index({ boutique: 1, createdAt: -1 });
+orderSchema.index({ 'items.boutique': 1, createdAt: -1 }); // boutique dashboard/orders ka $or branch
 orderSchema.index({ status: 1 });
 
 

@@ -18,4 +18,7 @@ const bidSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Boutique ki pending bids (getMyBids) aur stats ke liye
+bidSchema.index({ boutique: 1, status: 1, createdAt: -1 });
+
 module.exports = mongoose.model('Bid', bidSchema);

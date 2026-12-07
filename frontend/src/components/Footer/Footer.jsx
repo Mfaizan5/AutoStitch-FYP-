@@ -66,9 +66,6 @@ export default function Footer() {
             <div className="footer-contact-v2">
               <p>FAST-NU, FAST Square, 9 Km from Faisalabad Motorway Interchange towards Chiniot</p>
               <p>Faisalabad, Pakistan.</p>
-              <p className="contact-detail">Call: +92 3252204959</p>
-              <p className="contact-detail">WhatsApp: +92 3252204959</p>
-              <p className="contact-detail">Email: ramisali.k786@gmail.com</p>
             </div>
           </div>
 
@@ -78,9 +75,11 @@ export default function Footer() {
             <ul>
               <li><Link to="/recommendations">Curated For You (AI)</Link></li>
               <li><Link to="/try-on">Virtual Try-On (AI)</Link></li>
+              <li><Link to="/autostitch">Customize Stitching (AI)</Link></li>
               <li><Link to="/catalogue">Shop Collections</Link></li>
               <li><Link to="/boutiques">Boutique Directory</Link></li>
-              <li><Link to="/customize">Custom Stitching</Link></li>
+              {/* DISABLED: Custom Stitching footer link (purana /customize flow) */}
+              {/* <li><Link to="/customize">Custom Stitching</Link></li> */}
               <li><Link to="/bids">Live Bidding</Link></li>
               <li><Link to="/stores">Store Locator</Link></li>
               <li><Link to="/track">Track Your Order</Link></li>

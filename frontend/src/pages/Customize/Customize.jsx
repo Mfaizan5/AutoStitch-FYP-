@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import axios from 'axios';
 import { 
   Scissors, Upload, X, CheckCircle, AlertCircle, Info, 
@@ -31,9 +31,38 @@ export default function Customize() {
   const [refImages, setRefImages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [aiPreviewUrl, setAiPreviewUrl] = useState(null);
+  const [autoStitchBase, setAutoStitchBase] = useState(null);     // AutoStitch se original base (data URL)
+  const [autoStitchResult, setAutoStitchResult] = useState(null); // AutoStitch se result (data URL)
   const [generatingPreview, setGeneratingPreview] = useState(false);
   
   const fileInputRef = useRef(null);
+  const location = useLocation();
+
+  // AutoStitch Lab se aaya result: reference image aur parts pehle se bhar do
+  useEffect(() => {
+    const incoming = location.state;
+    if (!incoming?.resultBlob) return;
+    const file = new File([incoming.resultBlob], 'autostitch-result.png', {
+      type: incoming.resultBlob.type || 'image/png',
+    });
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setRefImages([{ file, preview: reader.result }]);
+      setAutoStitchResult(reader.result);
+    };
+    reader.readAsDataURL(file);
+    if (incoming.baseBlob) {
+      const baseReader = new FileReader();
+      baseReader.onloadend = () => setAutoStitchBase(baseReader.result);
+      baseReader.readAsDataURL(incoming.baseBlob);
+    }
+    const regions = (incoming.regions || []).filter((r) => CUSTOM_REGIONS.some((c) => c.id === r));
+    setSelectedRegions(regions);
+    setDescription(`AutoStitch customization: ${(incoming.regions || []).join(', ')}`);
+    setStep(2); // seedha Modification Details wale step par
+    // State ko history entry se hata do, taaki Back/refresh par purana AutoStitch data dobara na aaye
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.state]);
 
   useEffect(() => {
     const user = localStorage.getItem('user');
@@ -71,6 +100,11 @@ export default function Customize() {
   };
 
   const handleGeneratePreview = async () => {
+    // AutoStitch se aaye bid mein result hi preview hai, purana AI preview call nahi hota
+    if (autoStitchResult) {
+      setStep(3);
+      return;
+    }
     setGeneratingPreview(true);
     setStep(3);
     try {
@@ -121,10 +155,11 @@ export default function Customize() {
         description,
         budget: Number(budget),
         referenceImages: uploadedUrls,
-        previewImage: aiPreviewUrl || ''
+        previewImage: autoStitchResult ? (uploadedUrls[0] || '') : (aiPreviewUrl || '')
       }, { withCredentials: true });
 
       if (response.data.success) {
+        // Bid bheji gayi: Bids list par jao
         navigate('/bids');
       } else {
         alert(response.data.message || 'Failed to broadcast request.');
@@ -198,7 +233,7 @@ export default function Customize() {
                     </h3>
                     <div className="upload-dropzone filled">
                       {productImage ? (
-                        <img src={productImage} alt={productName} className="upload-preview" />
+                        <img loading="lazy" decoding="async" src={productImage} alt={productName} className="upload-preview" />
                       ) : (
                         <div className="upload-placeholder">
                           <p className="upload-hint">No image available</p>
@@ -255,10 +290,10 @@ export default function Customize() {
                   </div>
 
                   <div className="details-upload-side">
-                    <h3 className="upload-section-title"><Camera size={18} /> Reference Images</h3>
-                    <div 
+                    <h3 className="upload-section-title"><Camera size={18} /> {autoStitchResult ? 'AutoStitch Result' : 'Reference Images'}</h3>
+                    <div
                       className="ref-upload-dropzone"
-                      onClick={() => refImages.length < 5 && fileInputRef.current?.click()}
+                      onClick={() => !autoStitchResult && refImages.length < 5 && fileInputRef.current?.click()}
                     >
                       {refImages.length === 0 ? (
                         <div className="ref-placeholder">
@@ -269,11 +304,13 @@ export default function Customize() {
                         <div className="ref-previews">
                           {refImages.map((img, i) => (
                             <div key={i} className="ref-thumb">
-                              <img src={img.preview} alt="" />
-                              <button onClick={(e) => { e.stopPropagation(); removeImage(i); }}><X size={12} /></button>
+                              <img loading="lazy" decoding="async" src={img.preview} alt="" />
+                              {!autoStitchResult && (
+                                <button onClick={(e) => { e.stopPropagation(); removeImage(i); }}><X size={12} /></button>
+                              )}
                             </div>
                           ))}
-                          {refImages.length < 5 && (
+                          {!autoStitchResult && refImages.length < 5 && (
                             <div className="ref-add-more">
                               <Plus size={20} />
                             </div>
@@ -281,12 +318,14 @@ export default function Customize() {
                         </div>
                       )}
                     </div>
-                    <input type="file" ref={fileInputRef} hidden multiple accept="image/*" onChange={handleFileChange} />
+                    {!autoStitchResult && (
+                      <input type="file" ref={fileInputRef} hidden multiple accept="image/*" onChange={handleFileChange} />
+                    )}
                   </div>
                 </div>
 
                 <div className="upload-action" style={{ marginTop: '3rem', flexDirection: 'row', gap: '1rem' }}>
-                  <button className="btn btn-outline" style={{ flex: 1, height: '60px', borderRadius: '0' }} onClick={() => setStep(1)}>
+                  <button className="btn btn-outline" style={{ flex: 1, height: '60px', borderRadius: '0' }} onClick={() => (autoStitchResult ? navigate('/autostitch') : setStep(1))}>
                     BACK
                   </button>
                   <button 
@@ -319,8 +358,8 @@ export default function Customize() {
                       <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 700, color: '#888', display: 'block', marginBottom: '0.75rem' }}>
                         Original Base Design
                       </span>
-                      <img 
-                        src={productImage || refImages[0]?.preview || 'https://picsum.photos/seed/curated/600/800'} 
+                      <img loading="lazy" decoding="async" 
+                        src={autoStitchBase || productImage || 'https://picsum.photos/seed/curated/600/800'} 
                         alt="Original Reference" 
                         style={{ width: '100%', height: '320px', objectFit: 'cover', borderRadius: '8px' }} 
                       />
@@ -339,8 +378,8 @@ export default function Customize() {
                           <p style={{ fontSize: '0.85rem' }}>Synthesizing regional modifications...</p>
                         </div>
                       ) : (
-                        <img 
-                          src={aiPreviewUrl ? `${API_URL}${aiPreviewUrl}` : (refImages[0]?.preview || productImage || 'https://picsum.photos/seed/curated/600/800')} 
+                        <img loading="lazy" decoding="async" 
+                          src={autoStitchResult || (aiPreviewUrl ? `${API_URL}${aiPreviewUrl}` : (refImages[0]?.preview || productImage || 'https://picsum.photos/seed/curated/600/800'))} 
                           alt="AI Customized Preview" 
                           style={{ width: '100%', height: '320px', objectFit: 'cover', borderRadius: '8px' }} 
                         />
@@ -367,7 +406,7 @@ export default function Customize() {
                       <label>Uploaded Reference Photos</label>
                       <div className="review-refs">
                         {refImages.map((img, i) => (
-                          <img key={i} src={img.preview} alt="" className="review-img" />
+                          <img loading="lazy" decoding="async" key={i} src={img.preview} alt="" className="review-img" />
                         ))}
                       </div>
                     </div>
